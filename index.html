@@ -142,7 +142,8 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 .sfoot{font-size:12px;color:#444;border-top:1px solid #999;padding-top:6px;margin-top:16px}
 @media print{.sheet{border:0;padding:0;max-width:none;font-size:12.5px;line-height:1.35}.sheet .stbl{font-size:10.5px}.sheet .stbl td,.sheet .stbl th{padding:1px 6px}.sheet .sq li{margin-bottom:5px}.sheet .slines{margin:4px 0 10px}.sheet .surg{margin:8px 0}}
 /* languages */
-.langb{margin-left:auto;font-weight:700}
+.langb{font-weight:700}
+.netb{margin-left:auto;font-size:13px;font-weight:600;color:var(--good);border-color:transparent;background:var(--good-bg)}.netb.off{color:var(--bad);background:var(--bad-bg)}
 .saytr{display:block;font-size:.82em;font-weight:400;color:var(--muted);font-style:italic}
 .seg button .saytr{font-size:.75em}
 .draft{font-size:12px;color:var(--muted);margin:2px 0 8px}
@@ -155,6 +156,7 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 <body>
 <div class="bar"><div class="wrap">
   <div class="brand">SILVER Register: New Mexico<small id="who"></small></div>
+  <button id="net" class="netb" data-act="sync"></button>
   <button id="lang" class="langb" data-act="lang" aria-label="Language"></button>
   <select id="role" aria-label="User"></select>
 </div><div class="wrap"><nav id="nav"></nav></div></div>
@@ -186,7 +188,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.4";
+const BUILD="NM 0.5";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -1201,6 +1203,49 @@ XV.kdo=vKdo;XV.kpc=vKpc;XM.kint=vKint;XM.kform=vKform;XM.kview=vKview;
 Object.assign(XACT,{kopen:d=>{kStart(d.id);render();},kcancel:()=>{UI.F=null;UI.mode=null;UI.tab="kdo";render();},ksave:kSave,
   kform:()=>{UI.back={tab:UI.tab};UI.mode="kform";render();},kview:d=>{UI.kid=d.id;UI.mode="kview";render();},kvis:()=>{UI.kvis=!UI.kvis;UI.keep=true;render();},
   kcalled:d=>{const c=S.kcall.find(x=>x.id===d.id);c.done=TODAY;UI.note=["Recorded as called."];UI.keep=true;render();}});
+/* ---------- working without a connection ----------
+   What each save does when a tablet has no connection. In this example build nothing is stored or sent anywhere: a record saved without a
+   connection waits in an outbox held in memory, and is "uploaded" when the connection comes back. Until then, other users do not see the
+   flags, visits, jobs or calls it created, as would happen with real tablets. Each person in the role list stands for one tablet.
+   The sync screen describes how a real version would keep and protect the outbox; none of that is built, because it needs sign-in and secure storage. */
+CFG.sync={chase:7};   // days without contact after which the coordinator is shown a tablet to follow up
+const SY={off:new Set()};S.out=[];S.contact={};
+const SYNCK={savevisit:"Visit",doorsave:"Census door",ksave:"Survey interview",savework:"Health worker visit",saveck:"Referral checklist",savehandoff:"Handoff note",savemt:"Care Group meeting",
+  flagdone:"Flag closed",cflag:"Flag closed",hflag:"Flag closed",vaxdone:"Vaccine gap closed",dmdone:"Diabetes test result recorded",jobdone:"Work list job done",ack:"Safety concern acknowledged",review:"Plan decision",kcalled:"Survey call made"};
+const PEND=["flag","v","kcall","job","mt"];   // new records of these kinds stay on the tablet until it uploads
+const syncOn=who=>navigator.onLine&&!SY.off.has(who);
+function syncBuild(){const R=rng(8821);for(const w of S.w){if(!["vol","chw","enum"].includes(w.role)){S.contact[w.id]=TODAY;continue;}
+  const u=R();S.contact[w.id]=addD(TODAY,-(u<.7?0:u<.88?Math.floor(R()*3)+1:u<.96?Math.floor(R()*4)+4:Math.floor(R()*7)+8));}}
+function syncSubj(F){if(!F)return"";if(F.pid&&IX.p[F.pid])return IX.p[F.pid].name;if(F.t==="kpc"){const s=S.ks.find(x=>x.id===F.id);return s?IX.kh(s.h).no:"";}
+  if(F.id){const c=S.cen.find(x=>x.id===F.id);if(c)return c.no;}return"";}
+function syncBefore(A){return SYNCK[A]?{A,F0:UI.F,who:UI.who,n:Object.fromEntries(PEND.map(k=>[k,S[k].length])),subj:syncSubj(UI.F)}:null;}
+function syncAfter(c){if(!c)return;if((c.F0&&UI.F===c.F0)||(UI.note&&UI.note[1]==="warn"))return;   // the save did not go through
+  const o={id:uid("o"),k:SYNCK[c.A],who:c.who,at:Date.now(),subj:c.subj,st:"wait"};S.out.push(o);
+  for(const k of PEND)for(const x of S[k].slice(c.n[k])){x.pend=o.id;x.pendBy=c.who;}
+  if(syncOn(c.who))return syncUp(c.who);
+  const n=S.out.filter(x=>x.who===c.who&&x.st==="wait").length,urgent=UI.note&&/CALL /.test(UI.note[0]);
+  UI.note=[(UI.note?UI.note[0]+"\n":"")+"No connection: saved on this tablet ("+n+" waiting). It will be uploaded when there is a connection; until then no one else can see it."+(urgent?"\nPhone now: the urgent flag cannot reach anyone until this tablet is back online.":""),UI.note&&UI.note[1]||(urgent?"bad":"warn")];
+  UI.keep=true;render();}
+function syncUp(who){const L=S.out.filter(x=>x.who===who&&x.st==="wait"),ids=new Set(L.map(x=>x.id)),t=Date.now();
+  for(const o of L){o.st="up";o.up=t;}for(const k of PEND)for(const x of S[k])if(ids.has(x.pend)){delete x.pend;delete x.pendBy;}S.contact[who]=TODAY;return L.length;}
+// records another tablet has not yet uploaded are left out of what this user sees
+function syncHide(){const keep={};for(const k of PEND){keep[k]=S[k];if(S[k].some(x=>x.pend&&x.pendBy!==UI.who))S[k]=S[k].filter(x=>!x.pend||x.pendBy===UI.who);}return()=>{for(const k of PEND)S[k]=keep[k];};}
+const syncChip=()=>{const n=S.out.filter(x=>x.who===UI.who&&x.st==="wait").length;return syncOn(UI.who)?tr("Online",userLang()):tr(n?"No connection · "+n+" waiting":"No connection",userLang());};
+function vSync(){const w=me(),on=syncOn(w.id),mine=S.out.filter(x=>x.who===w.id).sort((a,b)=>b.at-a.at),tm=t=>new Date(t).toTimeString().slice(0,5);
+  let h=noteHtml()+'<button class="link" data-act="back">‹ Back</button><h1>Connection and uploads</h1><div class="card"><p>'+chip(on?"Online":"No connection",on?"good":"bad")+" "
+    +(on?"Records saved on this tablet are uploaded as soon as they are saved.":"Records saved now are kept on this tablet and uploaded when the connection returns. Until then no one else can see them, so anything urgent must be phoned through.")+"</p>"
+    +(navigator.onLine?'<button data-act="synctog">'+(SY.off.has(w.id)?"Give this tablet its connection back":"Pretend this tablet has no connection")+"</button>":'<p class="small muted">This device has no connection.</p>')
+    +'<p class="small muted">For the demonstration only. Each person in the list at the top stands for one tablet, so the coordinator\'s screen shows what reaches the coordinator.</p></div>';
+  h+='<div class="card"><h3>Saved on this tablet in this session</h3>'+(mine.length?tbl(["Record","About","Saved","Status"],mine.map(o=>"<tr><td>"+esc(o.k)+"</td><td>"+esc(o.subj||"")+"</td><td>"+tm(o.at)+"</td><td>"+(o.st==="wait"?chip("Waiting","warn"):chip("Uploaded","good"))+"</td></tr>")):"<p>Nothing saved yet.</p>")+"</div>";
+  if(["coord","admin"].includes(w.role)){const L=S.w.filter(x=>["vol","chw","enum"].includes(x.role)).map(x=>[x,diff(S.contact[x.id],TODAY)]).sort((a,b)=>b[1]-a[1]),late=L.filter(x=>x[1]>=CFG.sync.chase);
+    h+='<div class="card"><h3>Last upload from each tablet</h3><p class="small muted">'+late.length+" tablets have not uploaded for "+CFG.sync.chase+" days or more. Records saved on them may be waiting, including flags. A reminder call, or a trip to a place with signal, lets them upload.</p>"
+      +tbl(["Person","Role","Last upload"],L.slice(0,UI.all?999:12).map(([x,d])=>"<tr><td>"+esc(x.name)+"</td><td>"+esc(ROLE[x.role])+"</td><td>"+(d===0?"Today":chip(d+" days ago",d>=CFG.sync.chase?"bad":d>=3?"warn":""))+"</td></tr>"))
+      +(L.length>12&&!UI.all?'<button class="link" data-act="all">Show all '+L.length+"</button>":"")+"</div>";}
+  return h+'<div class="note"><b>How a real version would work (not built).</b> Each record would be kept on the tablet, encrypted, until the server confirms it has arrived, and then erased from the tablet. Opening the app would need sign-in. A lost tablet\'s sign-in could be blocked, and its records erased the next time it connects. If two people change the same record before uploading, the first to close a flag would stand and both notes would be kept. The tablet would remind its user after 3 days without an upload. All of this waits for the decisions on sign-in and secure storage under HIPAA.</div>';}
+XM.sync=vSync;
+Object.assign(XACT,{sync:()=>{UI.back={tab:UI.tab};UI.F=null;UI.mode="sync";render();},
+  synctog:()=>{const w=UI.who;if(SY.off.has(w)){SY.off.delete(w);const n=syncUp(w);UI.note=[n?"Connection back: "+(n===1?"1 record":n+" records")+" uploaded.":"Connection back."];}else{SY.off.add(w);UI.note=["This tablet now has no connection.","warn"];}UI.keep=true;render();}});
+addEventListener("online",()=>{for(const w of new Set(S.out.filter(x=>x.st==="wait").map(x=>x.who)))if(syncOn(w))syncUp(w);render();});addEventListener("offline",()=>render());
 /* ---------- languages: English and Spanish ---------- */
 /* The screens are written in English. After each screen is drawn, every piece of text is looked up in a list of Spanish
    translations (src/es.js), keyed by the English text. Names, numbers and dates are taken out before the lookup and put back
@@ -2961,7 +3006,55 @@ const ES={
 "section K read too fast": "sección K leída demasiado rápido",
 "section L read too fast": "sección L leída demasiado rápido",
 "Interview only this person.": "Entreviste solo a esta persona.",
-"If he or she is not at home, come back another day; do not choose someone else.": "Si no está en casa, vuelva otro día; no escoja a otra persona."
+"If he or she is not at home, come back another day; do not choose someone else.": "Si no está en casa, vuelva otro día; no escoja a otra persona.",
+/* working without a connection (NM 0.5) */
+"Online": "En línea",
+"No connection": "Sin conexión",
+"No connection · {0} waiting": "Sin conexión · {0} en espera",
+"Connection and uploads": "Conexión y envíos",
+"Records saved on this tablet are uploaded as soon as they are saved.": "Los registros guardados en esta tableta se envían en cuanto se guardan.",
+"Records saved now are kept on this tablet and uploaded when the connection returns. Until then no one else can see them, so anything urgent must be phoned through.": "Los registros que se guarden ahora se quedan en esta tableta y se envían cuando vuelva la conexión. Mientras tanto nadie más puede verlos, así que lo urgente hay que comunicarlo por teléfono.",
+"Give this tablet its connection back": "Devolver la conexión a esta tableta",
+"Pretend this tablet has no connection": "Simular que esta tableta no tiene conexión",
+"This device has no connection.": "Este dispositivo no tiene conexión.",
+"For the demonstration only. Each person in the list at the top stands for one tablet, so the coordinator's screen shows what reaches the coordinator.": "Solo para la demostración. Cada persona de la lista de arriba representa una tableta, así que la pantalla del coordinador muestra lo que le llega al coordinador.",
+"Saved on this tablet in this session": "Guardado en esta tableta en esta sesión",
+"About": "Sobre",
+"Waiting": "En espera",
+"Uploaded": "Enviado",
+"Nothing saved yet.": "Todavía no se ha guardado nada.",
+"Last upload from each tablet": "Último envío de cada tableta",
+"{0} tablets have not uploaded for {1} days or more.": "{0} tabletas no han enviado nada en {1} días o más.",
+"Records saved on them may be waiting, including flags.": "Puede haber registros esperando en ellas, incluidas alertas.",
+"A reminder call, or a trip to a place with signal, lets them upload.": "Una llamada para recordárselo, o ir a un lugar con señal, permite enviarlos.",
+"Last upload": "Último envío",
+"{0} days ago": "hace {0} días",
+"How a real version would work (not built).": "Cómo funcionaría una versión real (no construida).",
+"Each record would be kept on the tablet, encrypted, until the server confirms it has arrived, and then erased from the tablet.": "Cada registro se guardaría cifrado en la tableta hasta que el servidor confirme que llegó, y luego se borraría de la tableta.",
+"Opening the app would need sign-in.": "Para abrir la aplicación habría que iniciar sesión.",
+"A lost tablet's sign-in could be blocked, and its records erased the next time it connects.": "Se podría bloquear el inicio de sesión de una tableta perdida y borrar sus registros la próxima vez que se conecte.",
+"If two people change the same record before uploading, the first to close a flag would stand and both notes would be kept.": "Si dos personas cambian el mismo registro antes de enviarlo, valdría la primera que cierre una alerta y se conservarían las dos notas.",
+"The tablet would remind its user after {0} days without an upload.": "La tableta avisaría a su usuario después de {0} días sin enviar.",
+"All of this waits for the decisions on sign-in and secure storage under HIPAA.": "Todo esto espera las decisiones sobre el inicio de sesión y el almacenamiento seguro según HIPAA.",
+"No connection: saved on this tablet ({0} waiting).": "Sin conexión: guardado en esta tableta ({0} en espera).",
+"It will be uploaded when there is a connection; until then no one else can see it.": "Se enviará cuando haya conexión; mientras tanto nadie más puede verlo.",
+"Phone now: the urgent flag cannot reach anyone until this tablet is back online.": "Llame ahora por teléfono: la alerta urgente no puede llegar a nadie hasta que esta tableta vuelva a tener conexión.",
+"Connection back: {0} records uploaded.": "Conexión restablecida: {0} registros enviados.",
+"Connection back: {0} record uploaded.": "Conexión restablecida: {0} registro enviado.",
+"Connection back.": "Conexión restablecida.",
+"This tablet now has no connection.": "Esta tableta ya no tiene conexión.",
+"Census door": "Puerta del censo",
+"Survey interview": "Entrevista de la encuesta",
+"Health worker visit": "Visita del trabajador de salud",
+"Flag closed": "Alerta cerrada",
+"Vaccine gap closed": "Falta de vacuna cerrada",
+"Diabetes test result recorded": "Resultado de la prueba de diabetes registrado",
+"Work list job done": "Trabajo de la lista hecho",
+"Safety concern acknowledged": "Preocupación de seguridad atendida",
+"Plan decision": "Decisión sobre el plan",
+"Survey call made": "Llamada de la encuesta hecha",
+"Handoff note": "Nota de traspaso",
+"Care Group meeting": "Reunión del Grupo de Cuidado"
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};
@@ -3303,12 +3396,12 @@ function vSettings(){const f=(label,path,hint)=>'<div class="minrow"><div class=
 
 /* ---------- frame ---------- */
 function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role].filter(t=>!t[2]||t[2](w));if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
-  const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";
+  const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";$("#net").textContent=syncChip();$("#net").classList.toggle("off",!syncOn(UI.who));
   $("#who").textContent=(w.role==="admin"?tr("Administrator",ul):tr(ROLE[w.role],ul)+": "+w.name)+" · "+tr("example data",ul);
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
   const V={todo:vTodo,newref:()=>{if(!UI.F||UI.F.t!=="ck")startCk("");return vCk();},patients:vPatients,billing:vBilling,reports:vReports,today:vToday,mine:vMine,time:vTime,workers:vWorkers,settings:vSettings,...XV};
   const M={person:vPerson,work:vWork,handoff:vHandoff,...XM};
-  $("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
+  const un=syncHide();try{$("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();}finally{un();}translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
   $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census and survey)")+g("admin","Administrator");$("#role").value=UI.who;}
@@ -3319,7 +3412,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(d.tog){let arr=getPath(UI.F,d.tog);if(!Array.isArray(arr)){arr=[];setPath(UI.F,d.tog,arr);}const i=arr.indexOf(d.v);if(i>=0)arr.splice(i,1);else arr.push(d.v);UI.keep=true;return render();}
   if(d.tab){reset();UI.tab=d.tab;return render();}
   if(d.pid){UI.back={tab:UI.tab};UI.pid=d.pid;UI.F=null;UI.all=false;UI.mode=["vol","coord"].includes(me().role)?"elder":"person";return render();}
-  const A=d.act;
+  const A=d.act,SC=syncBefore(A);if(SC)queueMicrotask(()=>syncAfter(SC));
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
   if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}
@@ -3347,7 +3440,7 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();kpcBuild();roleSel();render();
+build();hhBuild();censusBuild();kpcBuild();syncBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>

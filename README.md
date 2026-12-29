@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.4. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.5. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -54,13 +54,19 @@ Yes is the safe answer except in four places: a fall in the past 12 months (Yes 
 - **Paper.** The questionnaire prints in English, Spanish, or both, with every skip rule written out.
 - **Example data.** A fictitious census list of 990 households, a complete baseline before the program began, and round 1 in progress. One enumerator has a few rushed baseline interviews so that the quality check has something to show.
 
+## Working without a connection
+
+The app already opened and ran without a connection once loaded. This build shows what happens to records saved with no signal. Each save goes to an outbox on that tablet: with a connection it is uploaded at once; without one it waits, the person is told so, and anything urgent comes with an instruction to phone it through, because the flag cannot reach anyone until the tablet is back online. The flags, visits, work-list jobs, meetings and survey calls it creates stay out of other users' screens until the upload. The header shows the tablet's state, and tapping it opens a screen listing what was saved and whether it has gone. For the demonstration, a button there makes the tablet act as if it had no signal; each person in the role list stands for one tablet. The coordinator and administrator also see when each tablet last uploaded, with those silent for 7 days or more marked (the number is in the code).
+
+In this build the outbox is held in memory and lost when the page closes, like everything else. A real version would keep it encrypted on the tablet until the server confirms receipt, then erase it; would need sign-in; could block a lost tablet and erase its records at its next connection; would keep the first closing of a flag when two people act on the same one; and would remind the user after 3 days without an upload. None of that is built, because it depends on the decisions on sign-in and secure storage.
+
 ## Not yet in this build
 
-In the order proposed: data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
+These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
 
 ## Files
 
-- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
+- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/sync.js` (the outbox), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
 - `sw.js` keeps the app available offline. Change `VERSION` on every build. The North Carolina register is on the same web address, so this worker touches only stored copies whose names start with `silver-register-nm-`.
 - `tools/mapprep.js` makes `src/mapdata.js` from the US Census Bureau state outline (us-atlas) and Natural Earth roads.
 - `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`).

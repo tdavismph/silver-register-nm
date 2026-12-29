@@ -338,12 +338,12 @@ function vSettings(){const f=(label,path,hint)=>'<div class="minrow"><div class=
 
 /* ---------- frame ---------- */
 function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role].filter(t=>!t[2]||t[2](w));if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
-  const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";
+  const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";$("#net").textContent=syncChip();$("#net").classList.toggle("off",!syncOn(UI.who));
   $("#who").textContent=(w.role==="admin"?tr("Administrator",ul):tr(ROLE[w.role],ul)+": "+w.name)+" · "+tr("example data",ul);
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
   const V={todo:vTodo,newref:()=>{if(!UI.F||UI.F.t!=="ck")startCk("");return vCk();},patients:vPatients,billing:vBilling,reports:vReports,today:vToday,mine:vMine,time:vTime,workers:vWorkers,settings:vSettings,...XV};
   const M={person:vPerson,work:vWork,handoff:vHandoff,...XM};
-  $("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
+  const un=syncHide();try{$("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();}finally{un();}translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
   $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census and survey)")+g("admin","Administrator");$("#role").value=UI.who;}
@@ -354,7 +354,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(d.tog){let arr=getPath(UI.F,d.tog);if(!Array.isArray(arr)){arr=[];setPath(UI.F,d.tog,arr);}const i=arr.indexOf(d.v);if(i>=0)arr.splice(i,1);else arr.push(d.v);UI.keep=true;return render();}
   if(d.tab){reset();UI.tab=d.tab;return render();}
   if(d.pid){UI.back={tab:UI.tab};UI.pid=d.pid;UI.F=null;UI.all=false;UI.mode=["vol","coord"].includes(me().role)?"elder":"person";return render();}
-  const A=d.act;
+  const A=d.act,SC=syncBefore(A);if(SC)queueMicrotask(()=>syncAfter(SC));
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
   if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}
@@ -382,5 +382,5 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();kpcBuild();roleSel();render();
+build();hhBuild();censusBuild();kpcBuild();syncBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
