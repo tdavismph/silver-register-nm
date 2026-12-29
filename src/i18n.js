@@ -11,10 +11,11 @@ const MONES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","
 let TRN=null,TRNsize=0;const TRC={es:new Map()};
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 /* The names the app knows, longest first, so that they are kept as they are. Rebuilt when new people are added. */
-function trNames(){const n=S.p.length+S.w.length+(S.cen?S.cen.reduce((a,c)=>a+1+(c.people||[]).length,0):0);if(TRN&&n===TRNsize)return TRN;TRNsize=n;
+function trNames(){const n=S.p.length+S.w.length+(S.cen?S.cen.reduce((a,c)=>a+1+(c.people||[]).length,0):0)+(S.kh?S.kh.length:0);if(TRN&&n===TRNsize)return TRN;TRNsize=n;
   const set=new Set();for(const p of S.p)set.add(p.name);for(const w of S.w)set.add(w.name);for(const x of PLACES)set.add(x.n);
   for(const m of CFG.comm){set.add(m.n);set.add(m.hostN);}set.add(CEN.area);set.add(CFG.practice);
   if(S.cen)for(const c of S.cen){if(c.addr)set.add(c.addr);for(const r of c.people||[])if(r.name)set.add(r.name);}
+  if(S.kh)for(const h of S.kh){set.add(h.addr);set.add(h.no);for(const r of h.people)set.add(r.name);}
   const a=[...set].filter(x=>x&&x.length>2).sort((x,y)=>y.length-x.length).map(reEsc);
   TRN=new RegExp("(?:"+a.join("|")+")","g");TRC.es.clear();return TRN;}
 const MONRE="(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";

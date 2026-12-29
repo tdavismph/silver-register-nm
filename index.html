@@ -110,9 +110,9 @@ input[type=date]{min-width:150px}
 .minrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-block:8px;border-top:1px solid var(--line)}
 .minrow:first-of-type{border-top:0}
 .big{overflow-wrap:anywhere}
-.info{min-height:0;min-width:0;width:26px;height:26px;padding:0;margin-left:4px;border-radius:50%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font:italic 700 14px/1 Georgia,"Times New Roman",serif;text-transform:none;letter-spacing:0;vertical-align:middle;cursor:pointer;position:relative}
-.info::after{content:"";position:absolute;inset:-9px}
-.info[aria-expanded=true]{background:var(--accent);color:var(--accent-ink,#fff)}
+button.info{min-height:0;min-width:0;width:26px;height:26px;padding:0;margin-left:4px;border-radius:50%;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font:italic 700 14px/1 Georgia,"Times New Roman",serif;text-transform:none;letter-spacing:0;vertical-align:middle;cursor:pointer;position:relative}
+button.info::after{content:"";position:absolute;inset:-9px}
+button.info[aria-expanded=true]{background:var(--accent);color:var(--accent-ink,#fff)}
 .infotxt{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 /* map */
 .mapcard{padding:10px}.mapbox{position:relative;border:1px solid var(--line,#d9ddd8);border-radius:10px;overflow:hidden;background:#eef1ec}
@@ -150,6 +150,7 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 .sheet [data-say]:not(.bxo [data-say]) .saytr{display:block}
 .bxo [data-say] .saytr{display:inline;margin-left:4px}.bxo [data-say] .saytr::before{content:"/ "}
 .noprint.row{flex-wrap:wrap}.noprint .seg{flex-wrap:wrap}.sheet{overflow-wrap:anywhere}.bxo{white-space:normal}
+.sheet .kskip [data-say] .saytr{display:inline!important;margin-left:4px}.sheet .kskip [data-say] .saytr::before{content:"/ "}
 </style></head>
 <body>
 <div class="bar"><div class="wrap">
@@ -185,7 +186,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.3";
+const BUILD="NM 0.4";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -947,6 +948,259 @@ Object.assign(XACT,{door:d=>{startDoor(d.id);render();},doorcancel:()=>{const c=
   dooradd:()=>{const k=S.cen.filter(c=>c.added).length+1,c={id:"ca"+k+"_"+S.cen.length,no:CEN.code+"-A"+String(k).padStart(2,"0"),addr:"",lat:CEN.c[0],lon:CEN.c[1],st:"todo",tries:[],gps:null,where:"",n55:null,people:[],phone:"",cong:"",clinic:"",added:true};S.cen.push(c);startDoor(c.id);render();},
   doorgps:()=>{const F=UI.F,fin=()=>{UI.keep=true;if(UI.F===F)render();};if(!navigator.geolocation){F.gpsFail=true;return fin();}
     navigator.geolocation.getCurrentPosition(p=>{F.gps={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};F.gpsFail=false;fin();},()=>{F.gpsFail=true;fin();},{enableHighAccuracy:true,timeout:15000,maximumAge:0});}});
+/* ---------- KPC household survey: knowledge, practice and coverage ----------
+   An independent survey by the enumerators of one older adult in each sampled household, chosen at random by the tablet.
+   Built around what the volunteers check and promote. Less sensitive topics come first; mood, activity, tobacco and blood pressure come last.
+   Yes is the safe answer, as in the register, except for four items: a fall in the past 12 months (Yes is the event, as in the every-visit question),
+   the published hearing question, and two neutral filter questions (daily prescribed medicine; ever told of high blood pressure).
+   The statements in section F are answered True, False or Don't know; about half are false, so that agreeing with everything does not score well.
+   Volunteers, health workers and the clinic never see survey records. The example uses its own random series (6113). */
+const KYN=[["y","Yes"],["n","No"]],KYNS=[["y","Yes"],["n","No"],["ns","Not sure"]],KAL=[["y","Yes, it sounded"],["n","No alarm, or it did not sound"],["x","Could not check"]],KTF=[["t","True"],["f","False"],["dk","Don't know"]],KDEC=["r","Declined to answer"];
+const KSEC=[["A","Heating, cooling and alarms"],["B","Home safety and falls"],["C","Vaccines"],["D","Eyes and ears"],["E","Help and services"],["F","What people say"],["G","Food"],["H","Medicines"],["I","Mood"],["J","Activity"],["K","Tobacco"],["L","Blood pressure"]];
+const KSECNOTE={C:"Read the name of each shot. Not sure is a valid answer.",F:"I will read some sentences. For each one, tell me if you think it is true or false. If you are not sure, it is fine to say you don't know.",
+  I:"If the person speaks of harming themselves, stop the interview, stay with the person and call 988 together. Then call the coordinator.",K:"Do not count tobacco used in ceremonies or prayer."};
+/* [id, section, question, answers, asked if (on paper), asked if (on the tablet), note] */
+const KQ=[
+ ["A1","A","Does the home have heating that works?",KYN],["A2","A","Last winter, was the home kept warm enough?",KYN],["A3","A","Is the home heated without using the oven or the stove top?",KYN],
+ ["A4","A","In the past 12 months, has the household been free of any shutoff notice for electricity or fuel?",KYN],["A5","A","Is there a working air conditioner or evaporative cooler in the home?",KYN],
+ ["A6","A","Last summer, was the home kept cool enough?",KYN],["A7","A","Is there a working smoke alarm? (Ask to press the test button.)",KAL],["A8","A","Is there a working carbon monoxide alarm? (Ask to press the test button.)",KAL],
+ ["B1","B","Is there a grab bar by the tub or shower?",KYN],["B2","B","Is there a non-slip mat or strips in the tub or shower?",KYN],["B3","B","Is there a lamp that can be reached from the bed?",KYN],
+ ["B4","B","Is the path from the bed to the bathroom lit at night?",KYN],["B5","B","Have you fallen in the past 12 months?",KYN,null,null,"Yes is the event here, as in the every-visit question."],
+ ["B6","B","Did you tell a doctor or nurse about the fall?",KYN,["B5","Yes"],a=>a.B5==="y"],
+ ...CHK.vax.items.map((t,i)=>["C"+(i+1),"C",t,KYNS]),
+ ["D1","D","Have you had an eye exam in the past two years?",KYNS],["D2","D","Do you have difficulty with your hearing?",KYN,null,null,"Published screening question: Yes is the event."],
+ ["D3","D","Has anyone tested your hearing in the past two years?",KYNS,["D2","Yes"],a=>a.D2==="y"],["D4","D","Do you have hearing aids?",KYN,["D2","Yes"],a=>a.D2==="y"],["D5","D","Do you wear them on most days?",KYN,["D4","Yes"],a=>a.D4==="y"],
+ ["E1","E","Is there a doctor, nurse or clinic you usually go to for health care?",KYN],["E2","E","Have you seen a doctor, nurse or physician assistant in the past 12 months?",KYNS],
+ ["E3","E","If you were sick or hurt, is there someone who would check on you?",KYN],["E4","E","Do you know a phone number to call for help with services for older people, such as meals or help with a heating bill?",KYN],
+ ["E5","E","In the past 2 months, has a SILVER volunteer visited you at home?",KYNS,null,null,"The volunteers come from the senior center, parish or chapter house. Do not explain further."],
+ ["E6","E","At that visit, did the volunteer check your blood pressure?",KYNS,["E5","Yes"],a=>a.E5==="y"],
+ ["E7","E","In the past 12 months, has a community health worker, promotora or community health representative come to help you?",KYNS],
+ ["F1","F","An older person's home should be kept at 68°F or warmer in winter.",KTF],["F2","F","It is safe to heat a home with the oven for a few hours.",KTF],["F3","F","Carbon monoxide has a smell that warns you.",KTF],
+ ["F4","F","On a very hot day, an older person should drink water even when not thirsty.",KTF],["F5","F","Most falls in older people cannot be prevented.",KTF],["F6","F","High blood pressure usually causes headaches, so you can tell when it is high.",KTF],
+ ["F7","F","A flu shot is needed every year.",KTF],["F8","F","Feeling down most days is a normal part of getting older.",KTF],["F9","F","Stopping smoking after age 60 still helps your health.",KTF],
+ ...CHK.food.items.map((t,i)=>["G"+(i+1),"G",t,CHK.food.opts]),
+ ["H1","H","Do you take any medicine every day that a doctor prescribed?",KYN],["H2","H","In the past 7 days, did you take all your medicines as the doctor said?",KYN,["H1","Yes"],a=>a.H1==="y"],
+ ["H3","H","In the past 12 months, were you able to refill every medicine before it ran out?",KYN,["H1","Yes"],a=>a.H1==="y"],["H4","H","In the past 12 months, has a doctor, nurse or pharmacist gone over all your medicines with you?",KYNS,["H1","Yes"],a=>a.H1==="y"],
+ ...CHK.mood.items.map((t,i)=>["I"+(i+1),"I",t,CHK.mood.opts]),
+ ["J1","J","In a usual week, on how many days are you active for at least 30 minutes, for example walking, gardening or dancing?","num"],["J2","J","Do you do exercises for balance or leg strength on at least 2 days a week?",KYN],
+ ["K1","K","In the past 30 days, have you gone without cigarettes, cigars, chewing tobacco, snuff and vapes?",KYN],["K2","K","In the past 12 months, has a doctor, nurse or health worker advised you to quit?",KYN,["K1","No"],a=>a.K1==="n"],
+ ["K3","K","Do you know a phone number you can call for free help to quit?",KYN,["K1","No"],a=>a.K1==="n"],
+ ["L1","L","Has your blood pressure been checked in the past 12 months?",KYNS],["L2","L","Has a doctor or nurse ever told you that you have high blood pressure?",KYN],["L3","L","Are you taking medicine for your blood pressure now?",KYN,["L2","Yes"],a=>a.L2==="y"]];
+const KIX={};for(const Q of KQ)KIX[Q[0]]=Q;
+const KLEAD={G:CHK.food.lead,I:CHK.mood.lead};
+const KTRUE={F1:"t",F2:"f",F3:"f",F4:"t",F5:"f",F6:"f",F7:"t",F8:"f",F9:"t"};   // the correct answer to each statement
+const kAsk=(Q,a)=>!Q[5]||Q[5](a);
+const KQT={mins:12,perQ:4,minQ:4};   // quality check: an interview under 12 minutes, or a section of 4 or more questions averaging under 4 seconds a question, is flagged
+const KOUT={ok:"Agrees to the interview",nh:"Not at home, come back",ref:"Refuses",un:"Cannot answer (too ill or confused)",gone:"Moved, vacant or not found"};
+const KST={todo:["To do","warn"],cb:["Call back","bad"],done:["Interviewed","good"],ref:["Refused",""],un:["Could not answer",""],gone:["Moved, vacant or not found",""],nc:["Not at home after 3 visits",""]};
+const kHeatNow=cg=>{const m=+TODAY.slice(5,7),[a,b]=COMM(cg).heat;return a<=b?m>=a&&m<=b:m>=a||m<=b;};
+const kMood=a=>[a.I1,a.I2].every(x=>x!=null&&x!=="r")?+a.I1+ +a.I2:null;
+const kFood=a=>[a.G1,a.G2].every(x=>x!=null&&x!=="r")?(a.G1!=="n"||a.G2!=="n"):null;   // a positive screen: either statement often or sometimes true
+const kBp=k=>k.bp==="y"?[Math.round((k.s1+k.s2)/2),Math.round((k.d1+k.d2)/2)]:null;
+function wilson(n,d){if(!d)return null;const z=1.96,p=n/d,den=1+z*z/d,c=(p+z*z/(2*d))/den,h=z*Math.sqrt(p*(1-p)/d+z*z/(4*d*d))/den;return[Math.max(0,c-h),Math.min(1,c+h)];}
+CFG.kpc={n:300,resp:88};   // interviews wanted in each round; expected % of drawn households that give an interview
+S.kh=[];S.ks=[];S.kr=[];S.kcall=[];
+
+/* ---------- example data: the survey frame, a baseline round and round 1 in progress ---------- */
+function kpcBuild(){const R=rng(6113),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pk=a=>a[Math.floor(R()*a.length)],ch=p=>R()<p,g=()=>{let u=0;for(let i=0;i<6;i++)u+=R();return(u-3)/.707;};
+  S.w.push({id:"en3",role:"enum",name:"Luis Medina",kpc:true},{id:"en4",role:"enum",name:"Ella Morgan",kpc:true});IX.w.en3=S.w[S.w.length-2];IX.w.en4=S.w[S.w.length-1];IX.w.en1.kpc=true;IX.w.en1.cen=true;IX.w.en2.cen=true;
+  const FR=[410,250,330],CODE=["RE","ML","TA"],BY={1:"en3",2:"en1",3:"en4"},LANG=[.55,.3,.04],
+    NM={1:[["Josefina","Lucía","Margarita","Dolores","Juanita","Carmen","Rosa"],["Eloy","Manuel","Ramón","Gilberto","Fidel","José","Arturo"],["Archuleta","Martínez","Trujillo","Valdez","Montoya","Romero","Vigil","Gallegos"]],
+      2:[["Ruth","Shirley","Linda","Faye","Brenda","Carmen","Edna"],["Carl","Roy","Gene","Larry","Vernon","Ray","Manuel"],["Daniels","Foster","Hobbs","Reed","Aragón","Baca","Pacheco"]],
+      3:[["Arlene","Mae","Lucille","Irene","Bernice","Lorena","Ada"],["Wilbur","Harold","Thomas","Leonard","Calvin","Herman","Roy"],["Harvey","Morgan","Lee","Wilson","James","Martin","Chavez","Joe"]]},
+    RD={1:["Acequia Rd","Camino del Río","Upper Ditch Rd","County Road 110"],2:["County Road 18","Windmill Rd","Section Line Rd","Old Mail Rd"],3:["Route 4","Mesa Rd","Spring Rd","Wash Rd"]};
+  for(let cg=1;cg<=3;cg++){const M=COMM(cg),A=+M.census;for(let i=1;i<=FR[cg-1];i++){const n=ch(.3)?2:1,sn=pk(NM[cg][2]),pl=pk(M.places),ppl=[];
+      for(let j=0;j<n;j++){const sex=n===2?(j?"M":"F"):ch(.6)?"F":"M";ppl.push({name:pk(NM[cg][sex==="F"?0:1])+" "+sn,age:clamp(Math.round(A+Math.abs(g()*13)),A,97),sex});}
+      S.kh.push({id:"k"+cg+"_"+i,cg,no:CODE[cg-1]+"-"+String(i).padStart(4,"0"),addr:ri(10,2900)+" "+pk(RD[cg]),place:pl.n,people:ppl,phone:ch(.85)?"575-555-01"+String(ri(0,99)).padStart(2,"0"):"",lang:ch(LANG[cg-1])?"es":"en"});}}
+  const frameP=cg=>sum(S.kh.filter(h=>h.cg===cg).map(h=>h.people.length)),share={};for(let cg=1;cg<=3;cg++)share[cg]=S.p.filter(p=>p.cg===cg).length/frameP(cg);
+  S.kr.push({k:0,n:"Baseline",a:addD(CFG.start,-27),b:addD(CFG.start,-6)},{k:1,n:"Round 1",a:addD(TODAY,-9),b:addD(TODAY,12)});
+  const base={A1:.95,A2:.82,A3:.93,A4:.9,A6:.78,B1:.38,B2:.55,B3:.85,B4:.5,B6:.5,C1:.58,C2:.3,C3:.62,C4:.3,C5:.22,D1:.6,D3:.35,D5:.62,E1:.85,E2:.82,E3:.86,E4:.28,E6:.85,H2:.8,H3:.88,H4:.5,J2:.3,K1:.86,K2:.55,K3:.25,L1:.88,L3:.85},
+    lift={B1:.2,B2:.15,B4:.2,C1:.12,C2:.1,C3:.1,C4:.08,C5:.12,D1:.1,D3:.15,E4:.45,H4:.15,J2:.1,L1:.08},sCorr=[.6,.7,.45,.75,.5,.4,.8,.55,.65],AC=[.35,.75,.45];
+  const answers=(h,r,vis,P)=>{const a={},L=k=>vis?(lift[k]||0):0,yn=k=>a[k]=ch(clamp(base[k]+L(k),0,.98))?"y":"n",yns=k=>{yn(k);if(a[k]==="n"&&ch(.18))a[k]="ns";};
+    for(const k of ["A1","A2","A3","A4"])yn(k);a.A5=ch(AC[h.cg-1])?"y":"n";yn("A6");
+    for(const [k,p,l] of [["A7",.62,.25],["A8",.22,.3]])a[k]=ch(.05)?"x":ch(p+(vis?l:0))?"y":"n";
+    for(const k of ["B1","B2","B3","B4"])yn(k);a.B5=ch(vis?.23:.28)?"y":"n";if(a.B5==="y")yn("B6");
+    for(const k of ["C1","C2","C3","C4","C5"])yns(k);yns("D1");a.D2=ch(.3+(P.age>=75?.15:0))?"y":"n";if(a.D2==="y"){yns("D3");a.D4=ch(.35)?"y":"n";if(a.D4==="y")yn("D5");}
+    yn("E1");yns("E2");yn("E3");yn("E4");a.E5=vis?"y":r===0?(ch(.02)?"y":ch(.03)?"ns":"n"):(ch(.03)?"ns":"n");if(a.E5==="y")yns("E6");
+    a.E7=ch(r===1?.03+share[h.cg]*.12:.03)?"y":ch(.05)?"ns":"n";
+    sCorr.forEach((p,i)=>{const k="F"+(i+1),ok=ch(clamp(p+(vis?.15:0),0,.95));a[k]=ok?KTRUE[k]:ch(.45)?"dk":KTRUE[k]==="t"?"f":"t";});
+    const fp=h.cg===2?.09:.14;for(const k of ["G1","G2"])a[k]=ch(fp)?(ch(.35)?"o":"s"):"n";if(a.G1!=="n"&&ch(.6))a.G2=a.G1;
+    a.H1=ch(.82)?"y":"n";if(a.H1==="y"){yn("H2");yn("H3");yns("H4");}
+    const mv=()=>{const u=R();return u<.72?"0":u<.9?"1":u<.96?"2":"3";};a.I1=mv();a.I2=mv();
+    a.J1=String(clamp(Math.round(2.6+g()*2.2+(vis?.4:0)),0,7));yn("J2");yn("K1");if(a.K1==="n"){yn("K2");yn("K3");}
+    yns("L1");a.L2=ch(.55)?"y":"n";if(a.L2==="y")yn("L3");
+    for(const k in a)if(ch(.006))a[k]="r";return a;};
+  const draw=(r,n)=>{const N=S.kh.length,out=[];for(let cg=1;cg<=3;cg++){const F=S.kh.filter(h=>h.cg===cg),m=Math.round(n*F.length/N),pool=F.slice();for(let i=0;i<m;i++){const j=Math.floor(R()*pool.length);out.push(pool.splice(j,1)[0]);}}
+    return out.map((h,i)=>({id:"ks"+r+"_"+i,r,h:h.id,cg:h.cg,ri:Math.floor(R()*h.people.length),by:BY[h.cg],st:"todo",tries:[],k:null}));};
+  const D=Math.round(CFG.kpc.n/(CFG.kpc.resp/100));
+  for(const rd of S.kr){const L=draw(rd.k,D),days=diff(rd.a,rd.b);
+    L.forEach((s,i)=>{const h=IX.kh(s.h),P=h.people[s.ri],live=rd.k===1;
+      if(live&&R()<.38)return;                                   // round 1: not yet visited
+      const d=addD(rd.a,live?Math.floor(R()*9):Math.floor(R()*days)),u=R();
+      if(u<.06){s.tries.push({d,by:s.by,out:"nh"});if(live){s.st="cb";return;}s.tries.push({d:addD(d,ri(1,3)),by:s.by,out:"nh"},{d:addD(d,ri(4,6)),by:s.by,out:"nh"});s.st="nc";return;}
+      if(u<.1){s.tries.push({d,by:s.by,out:"ref"});s.st="ref";return;}if(u<.115){s.tries.push({d,by:s.by,out:"un"});s.st="un";return;}if(u<.135){s.tries.push({d,by:s.by,out:"gone"});s.st="gone";return;}
+      if(d>TODAY)return;s.tries.push({d,by:s.by,out:"ok"});s.st="done";
+      const vis=rd.k===1&&R()<share[h.cg]*.93,a=answers(h,rd.k,vis,P),k={a,d,bp:ch(.93)?"y":"n"};
+      if(k.bp==="y"){const tr=a.L3==="y"?-4:a.L2==="y"?8:0,s1=Math.round(133+tr+g()*17),d1=Math.round(77+g()*10);k.s1=s1;k.d1=d1;k.s2=s1+Math.round(g()*4)-2;k.d2=d1+Math.round(g()*3)-1;}
+      // times: about 20 minutes; one enumerator has a few rushed interviews in the baseline
+      const rush=s.by==="en3"&&rd.k===0&&ch(.06),st=new Date(d+"T"+String(ri(9,16)).padStart(2,"0")+":"+String(ri(0,59)).padStart(2,"0")+":00").getTime(),sec={};let t=st+ri(40,90)*1000;
+      for(const [c] of KSEC){const nq=KQ.filter(Q=>Q[1]===c&&kAsk(Q,a)).length+(c==="L"&&k.bp==="y"?3:0),per=rush&&c!=="L"?ri(2,4):clamp(Math.round(19+g()*5),9,40);sec[c]=nq*per+(c==="L"&&k.bp==="y"?ri(200,320):0);t+=sec[c]*1000;}
+      k.t={a:st,b:t+ri(30,80)*1000};k.sec=sec;s.k=k;});
+    // each enumerator's interviews on a day follow one another, with travel time between them
+    const day={};for(const s of L)if(s.k)(day[s.by+s.k.d]=day[s.by+s.k.d]||[]).push(s);
+    for(const G of Object.values(day)){let t=new Date(G[0].k.d+"T09:00:00").getTime()+ri(0,40)*60000;for(const s of G){const dur=s.k.t.b-s.k.t.a;s.k.t.a=t;s.k.t.b=t+dur;t=s.k.t.b+ri(15,45)*60000;}}
+    S.ks.push(...L);}
+  // two people asked for a call at a round 1 interview
+  const asked=S.ks.filter(s=>s.r===1&&s.st==="done"&&s.k.a.E5!=="y").slice(3,5);asked.forEach((s,i)=>{s.k.call="y";S.kcall.push({id:uid("kc"),ks:s.id,d:s.k.d,why:kReasons(s).concat(["Would like volunteer visits"]).slice(0,3),done:i?null:addD(s.k.d,2)});});}
+IX.kh=id=>S.kh.find(h=>h.id===id);
+const kResp=s=>IX.kh(s.h).people[s.ri];
+/* What the coordinator may be able to help with, from the answers; offered only with the person's agreement. */
+function kReasons(s){const a=s.k.a,b=kBp(s.k),L=[];
+  if(b&&(b[0]>=CFG.bp.report[0]||b[1]>=CFG.bp.report[1]))L.push("Blood pressure reading of "+b.join("/"));
+  if(a.A1==="n")L.push("No working heat");if(a.A7!=="y")L.push("No working smoke alarm");if(a.A8!=="y")L.push("No working carbon monoxide alarm");
+  if(kFood(a))L.push("Food ran short in the past year");if(kMood(a)>=3)L.push("Mood questions: score of 3 or more");return L;}
+
+/* ---------- indicators: each returns 1, 0, or null (not in the denominator). Declined answers are left out. ---------- */
+const kY=k=>a=>a[k]==="y"?1:a[k]==null||a[k]==="r"?null:0;
+const kIf=(k,v,f)=>a=>a[k]===v?f(a):null;
+const KIND=[
+ ["Coverage of the program",[["Visited at home by a SILVER volunteer in the past 2 months",kY("E5")],["Blood pressure checked at that visit",kIf("E5","y",kY("E6")),"Of those visited"],
+  ["Helped by a community health worker, promotora or CHR in the past 12 months",kY("E7")]]],
+ ["Vaccines and checks",[["Flu shot since August",kY("C1")],["COVID-19 shot since August",kY("C2")],["Pneumonia shot, ever",kY("C3")],["Both doses of the shingles shot",kY("C4")],["RSV shot",kY("C5")],
+  ["Eye exam in the past two years",kY("D1")],["Hearing tested in the past two years",kIf("D2","y",kY("D3")),"Of those who have difficulty hearing"],["Wears hearing aids on most days",kIf("D4","y",kY("D5")),"Of those who have hearing aids"],
+  ["Blood pressure checked in the past 12 months",kY("L1")],["Seen by a doctor, nurse or physician assistant in the past 12 months",kY("E2")],["Has a usual place of health care",kY("E1")]]],
+ ["The home",[["Working smoke alarm, tested",kY("A7")],["Working carbon monoxide alarm, tested",kY("A8")],["Heated without the oven or stove top",kY("A3")],["Kept warm enough last winter",kY("A2")],["Kept cool enough last summer",kY("A6")],
+  ["No shutoff notice in the past 12 months",kY("A4")],["Grab bar by the tub or shower",kY("B1")],["Non-slip mat or strips in the tub or shower",kY("B2")],["Path from the bed to the bathroom lit at night",kY("B4")]]],
+ ["Practices",[["No fall in the past 12 months",a=>a.B5==="n"?1:a.B5==="y"?0:null],["Told a doctor or nurse about the fall",kIf("B5","y",kY("B6")),"Of those who fell"],
+  ["Took all medicines as the doctor said in the past 7 days",kIf("H1","y",kY("H2")),"Of those with a daily prescribed medicine"],["Refilled every medicine before it ran out",kIf("H1","y",kY("H3")),"Of those with a daily prescribed medicine"],
+  ["Medicines gone over by a doctor, nurse or pharmacist in the past 12 months",kIf("H1","y",kY("H4")),"Of those with a daily prescribed medicine"],["Active for 30 minutes on 5 or more days a week",a=>a.J1==null||a.J1==="r"?null:+a.J1>=5?1:0],
+  ["Balance or leg-strength exercises on 2 or more days a week",kY("J2")],["No commercial tobacco in the past 30 days",kY("K1")],["Advised to quit in the past 12 months",kIf("K1","n",kY("K2")),"Of those who use tobacco"],
+  ["Knows a number for free help to quit",kIf("K1","n",kY("K3")),"Of those who use tobacco"]]],
+ ["Knowledge and support",[["Knows a number to call for services for older people",kY("E4")],["Answers at least 7 of the 9 statements correctly",a=>Object.keys(KTRUE).some(k=>a[k]==="r")?null:Object.keys(KTRUE).filter(k=>a[k]===KTRUE[k]).length>=7?1:0],
+  ["Someone would check on them if sick or hurt",kY("E3")]]],
+ ["Health",[["Food: neither statement true in the past 12 months",a=>{const f=kFood(a);return f==null?null:f?0:1;}],["Mood: PHQ-2 score below 3",a=>{const m=kMood(a);return m==null?null:m<3?1:0;}],
+  ["Blood pressure below 140/90",k=>null,"Of those taking medicine for it (average of two readings)","ctl"],["Blood pressure below 140/90",k=>null,"Of those never told they have high blood pressure","unk"]]]];
+// the two blood pressure indicators need the readings as well as the answers
+function kVal(ind,k){if(ind[3]==="ctl"){const b=kBp(k);return k.a.L3==="y"&&b?(b[0]<140&&b[1]<90?1:0):null;}if(ind[3]==="unk"){const b=kBp(k);return k.a.L2==="n"&&b?(b[0]<140&&b[1]<90?1:0):null;}return ind[1](k.a);}
+const kDone=(r,cg,vis)=>S.ks.filter(s=>s.r===r&&s.st==="done"&&(!cg||s.cg===cg)&&(vis==null||(s.k.a.E5==="y")===vis)).map(s=>s.k);
+function kCell(ind,K){const v=K.map(k=>kVal(ind,k)).filter(x=>x!=null),n=sum(v),d=v.length;if(!d)return'<td class="n muted">–</td>';const w=wilson(n,d);
+  return'<td class="n"><b>'+Math.round(100*n/d)+"%</b>"+(d<30?" *":"")+'<div class="small muted">'+Math.round(100*w[0])+"–"+Math.round(100*w[1])+", n "+d+"</div></td>";}
+
+/* ---------- enumerator: households to interview ---------- */
+const kCur=()=>S.kr.find(r=>r.a<=TODAY&&r.b>=TODAY)||S.kr[S.kr.length-1];
+function vKdo(){const r=kCur(),mine=S.ks.filter(s=>s.r===r.k&&s.by===UI.who),cb=mine.filter(s=>s.st==="cb"),todo=mine.filter(s=>s.st==="todo"),done=mine.filter(s=>s.st==="done");
+  const row=s=>{const h=IX.kh(s.h),P=kResp(s);return"<tr><td><b>"+h.no+"</b><div class='small muted'>"+esc(h.place)+"</div></td><td>"+esc(P.name)+" ("+P.age+")<div class='small muted'>"+esc(h.addr)+(s.tries.length?" · "+s.tries.map(t=>fmtD(t.d)+": "+KOUT[t.out].toLowerCase()).join("; "):"")+'</div></td><td><button data-act="kopen" data-id="'+s.id+'">Open</button></td></tr>';};
+  let h=noteHtml()+"<h1>Survey</h1><p class='muted'>"+esc(r.n)+" of the household survey, "+fmtD(r.a)+" to "+fmtD(r.b)+". Interview only the person the tablet chose in each household. About 20 minutes.</p>"
+    +'<div class="row">'+chip(todo.length+" to do","warn")+chip(cb.length+" to call back","bad")+chip(done.length+" interviewed","good")+'<button data-act="kform">The questionnaire</button></div>';
+  if(cb.length)h+='<div class="card"><h3>Call back</h3>'+tbl(["Household","Person to interview",""],cb.map(row))+"</div>";
+  h+='<div class="card"><h3>To do next</h3>'+(todo.length?tbl(["Household","Person to interview",""],todo.slice(0,UI.all?999:12).map(row))+(todo.length>12&&!UI.all?'<button class="link" data-act="all">Show all '+todo.length+"</button>":""):"<p>Every household in your part of the sample has been visited.</p>")+"</div>";
+  return h+'<div class="note">The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, health workers and the clinic never see them.</div>';}
+function kStart(id){const s=S.ks.find(x=>x.id===id);UI.F={t:"kpc",id,out:null,a:{},s1:"",d1:"",s2:"",d2:"",bp:null,call:null,at:{},t0:null,tried:false};UI.mode="kint";}
+function vKint(){const F=UI.F,s=S.ks.find(x=>x.id===F.id),h=IX.kh(s.h),P=kResp(s),M=COMM(h.cg),T=F.tried,a=F.a,now=Date.now();
+  for(const k in a)if(a[k]!=null&&!F.at[k])F.at[k]=now;if(F.bp&&!F.at.bp)F.at.bp=now;if(F.out==="ok"&&!F.t0)F.t0=now;
+  let o='<button class="link" data-act="kcancel">‹ Back</button><h1>'+h.no+'</h1><div class="row">'+chip(h.place+", "+M.n)+chip("Prefers "+LANGN[h.lang],"info")+(h.phone?chip(h.phone):"")+"</div>";
+  o+='<div class="card"><p class="small muted">The tablet chose</p><h2>'+esc(P.name)+"</h2><p>"+P.age+" years, "+(P.sex==="F"?"woman":"man")+". "+esc(h.addr)+"</p><p class='small muted'>Interview only this person. If he or she is not at home, come back another day; do not choose someone else."+(s.tries.length?" Earlier visits: "+s.tries.map(t=>fmtD(t.d)+", "+KOUT[t.out].toLowerCase()).join("; ")+".":"")+"</p></div>";
+  o+='<div class="card">'+q("What happened?",seg("out",Object.entries(KOUT),F.out),T&&!F.out)+"</div>";
+  if(F.out!=="ok")return o+(T?'<div class="note warn">Choose what happened.</div>':"")+'<div class="row"><button class="pri" data-act="ksave">Save</button><button data-act="kcancel">Cancel</button></div>';
+  const EL=h.lang;if(EL!==userLang())o+='<div class="note">'+esc(P.name)+" prefers "+LANGN[EL]+". Questions to read aloud are shown in "+LANGN[EL]+", with your language underneath.</div>";
+  SAYL.l=EL;o+='<div class="card"><h3>Say this first</h3><p>'+sayT("We are asking some older people in "+M.n+", chosen by chance, about their health, their homes and the help they get. It takes about 20 minutes. At the end, if you agree, we will check your blood pressure. What you say is kept private. You may skip any question or stop at any time.")+"</p></div>";
+  for(const [c,name] of KSEC){o+='<div class="card"><p class="step"><span class="notr">'+c+".</span> "+esc(name)+"</p>"+(KSECNOTE[c]?'<p class="small muted">'+(c==="F"?sayT(KSECNOTE[c]):esc(KSECNOTE[c]))+"</p>":"")+(KLEAD[c]?"<p><i>"+sayT(KLEAD[c])+"</i></p>":"");
+    for(const Q of KQ.filter(x=>x[1]===c&&kAsk(x,a))){const miss=T&&a[Q[0]]==null;
+      o+=Q[3]==="num"?kq(Q[0],Q[2],seg("a."+Q[0],[0,1,2,3,4,5,6,7].map(i=>[String(i),String(i)]).concat([KDEC]),a[Q[0]]),miss)
+        :kq(Q[0],Q[2],seg("a."+Q[0],Q[3].concat([KDEC]),a[Q[0]]),miss,Q[6]);}
+    if(c==="L"){o+=kq("L4","Is it all right to check your blood pressure now?",seg("bp",[["y","Yes"],["n","No"]],F.bp),T&&!F.bp,"Seated, back supported, feet flat, arm resting at heart level, after 5 minutes of rest. Take two readings a minute apart.");
+      if(F.bp==="y")o+=[1,2].map(i=>q("Reading "+i,'<div class="row" style="align-items:center">'+num("s"+i,F["s"+i],"upper",96,1)+"<span>/</span>"+num("d"+i,F["d"+i],"lower",96,1)+"</div>",T&&!kOkBp(F["s"+i],F["d"+i]))).join("");}
+    o+="</div>";}
+  SAYL.l=null;
+  const R=kReasons({k:kFrom(F)});if(R.length||a.E5!=="y")o+='<div class="card"><h3>Before you leave</h3>'+(R.length?'<p class="small">'+esc("The answers show: "+R.join("; ")+".")+"</p>":"")+(SAYL.l=EL,"")+q("Would you like the coordinator of the SILVER program to call you about visits or other help it can give?",seg("call",KYN,F.call),T&&!F.call)+(SAYL.l=null,"")+"</div>";
+  return o+(T?'<div class="note warn">Some answers are missing. They are marked above. Use Declined to answer when the person does not want to answer.</div>':"")+'<div class="row"><button class="pri" data-act="ksave">Save the interview</button><button data-act="kcancel">Cancel</button></div>';}
+const kq=(id,label,inner,miss,hint)=>'<div class="q'+(miss?" miss":"")+'"><label class="t"><b class="notr">'+id+"</b> "+sayT(label)+"</label>"+(hint?'<p class="small muted">'+esc(hint)+"</p>":"")+inner+"</div>";
+const kOkBp=(s,d)=>+s>=60&&+s<=300&&+d>=30&&+d<=200;
+const kFrom=F=>({a:F.a,bp:F.bp,s1:+F.s1,d1:+F.d1,s2:+F.s2,d2:+F.d2});
+function kSave(){const F=UI.F,s=S.ks.find(x=>x.id===F.id),P=kResp(s),h=IX.kh(s.h),a=F.a;
+  if(!F.out){F.tried=true;UI.keep=true;return render();}
+  if(F.out==="ok"){const R=kReasons({k:kFrom(F)}),bad=KQ.some(Q=>kAsk(Q,a)&&a[Q[0]]==null)||!F.bp||(F.bp==="y"&&!(kOkBp(F.s1,F.d1)&&kOkBp(F.s2,F.d2)))||((R.length||a.E5!=="y")&&!F.call);
+    if(bad){F.tried=true;UI.keep=true;return render();}
+    for(const Q of KQ)if(!kAsk(Q,a))delete a[Q[0]];
+    const at=F.at,st=F.t0||Date.now(),sec={};let prev=st;for(const [c] of KSEC){const ks=KQ.filter(Q=>Q[1]===c&&at[Q[0]]).map(Q=>at[Q[0]]).concat(c==="L"&&at.bp?[at.bp]:[]);const e=ks.length?Math.max(...ks):prev;sec[c]=Math.max(0,Math.round((e-prev)/1000));prev=Math.max(prev,e);}
+    s.k={...kFrom(F),d:TODAY,t:{a:st,b:Date.now()},sec,call:F.call};s.st="done";s.tries.push({d:TODAY,by:UI.who,out:"ok"});
+    const L=[h.no+" saved: interview with "+P.name+"."],b=kBp(s.k),pr=P.sex==="F"?"her":"him";
+    if(b&&(b[0]>=CFG.bp.now[0]||b[1]>=CFG.bp.now[1]))L.push("CALL THE COORDINATOR NOW about "+P.name+"'s blood pressure reading ("+b.join("/")+"). Stay with "+pr+" until you have spoken to the coordinator.");
+    else if(b&&(b[0]>=CFG.bp.report[0]||b[1]>=CFG.bp.report[1]))L.push("Tell "+P.name+" the reading ("+b.join("/")+") and that it is worth checking with a doctor or nurse.");
+    if(a.A1==="n"&&kHeatNow(h.cg))L.push("Call the coordinator today: there is no working heat in this home.");
+    if(kMood(a)>=3)L.push("Give "+P.name+" the program card with the 988 number.");
+    if(F.call==="y"){S.kcall.push({id:uid("kc"),ks:s.id,d:TODAY,why:R.length?R:["Would like volunteer visits"],done:null});L.push(P.name+" asked for a call. The coordinator will see the request.");}
+    UI.note=[L.join("\n"),b&&(b[0]>=CFG.bp.now[0]||b[1]>=CFG.bp.now[1])?"bad":""];}
+  else{s.tries.push({d:TODAY,by:UI.who,out:F.out});if(F.out==="nh"){const k=s.tries.filter(t=>t.out==="nh").length;s.st=k>=3?"nc":"cb";UI.note=[h.no+" saved: not at home. "+(s.st==="nc"?"That was visit 3, so the household is closed without an interview. Do not replace it with another household.":"It is on your call-back list (visit "+k+" of 3).")];}
+    else{s.st=F.out;UI.note=[h.no+" saved: "+KOUT[F.out].toLowerCase()+". Do not replace it with another household."];}}
+  UI.F=null;UI.mode=null;UI.tab="kdo";render();}
+
+/* ---------- the questionnaire on paper, in English, Spanish or both ---------- */
+function vKform(){const FL=UI.flang||userLang(),bx2=o=>bx(o[1]);
+  let h='<div class="noprint row"><button class="link" data-act="back">‹ Back</button><button class="pri" data-act="print">Print</button><span class="small muted">Language of the form:</span><div class="seg">'+[["en","English"],["es","Español"],["both","English and Spanish"]].map(o=>'<button class="'+(FL===o[0]?"on":"")+'" data-act="flang" data-v="'+o[0]+'">'+o[1]+"</button>").join("")+'</div></div><div class="sheet'+(FL==="both"?" both":"")+'">'+(FL!=="en"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos.</p>':"");
+  h+='<div class="shead"><b class="notr">SILVER Register: New Mexico</b>'+S2("Household survey")+'</div><div class="slines">'+["Household number","Round","Person interviewed","Date","Enumerator","Start and end time"].map(x=>"<span>"+S2(x)+"</span>").join("")+"</div>";
+  h+="<p class='small'>"+S2("One older adult in each household in the sample, chosen at random by the tablet. Interview only that person. About 20 minutes. Skip a question when the words Ask if do not apply.")+"</p>"
+    +"<h3>"+S2("Say this first")+"</h3><p class='small'>"+S2("We are asking some older people in this community, chosen by chance, about their health, their homes and the help they get. It takes about 20 minutes. At the end, if you agree, we will check your blood pressure. What you say is kept private. You may skip any question or stop at any time.")+"</p><p>"+Object.values(KOUT).map(t=>bx(t)).join("")+"</p>";
+  for(const [c,name] of KSEC){h+='<h3><span class="notr">'+c+".</span> "+S2(name)+"</h3>"+(KSECNOTE[c]?"<p class='small'><i>"+S2(KSECNOTE[c])+"</i></p>":"")+(KLEAD[c]?"<p class='small'>"+S2(KLEAD[c])+"</p>":"")+'<ol class="sq" style="list-style:none;padding-left:0">';
+    for(const Q of KQ.filter(x=>x[1]===c))h+='<li><b class="notr">'+Q[0]+"</b> "+S2(Q[2])+(Q[4]?'<div class="small kskip"><i>'+S2("Ask if")+' <span class="notr">'+Q[4][0]+" =</span> "+S2(Q[4][1])+"</i></div>":"")+"<div>"+(Q[3]==="num"?'<span class="blank"></span> '+S2("days (0 to 7)"):Q[3].map(bx2).join(""))+bx(KDEC[1])+"</div></li>";
+    if(c==="L")h+='<li><b class="notr">L4</b> '+S2("Is it all right to check your blood pressure now?")+" "+bx("Yes")+bx("No")+"<div class='small'>"+S2("Reading 1:")+' <span class="blank"></span> / <span class="blank"></span> &nbsp; '+S2("Reading 2:")+' <span class="blank"></span> / <span class="blank"></span></div></li>';
+    h+="</ol>";}
+  h+='<div class="surg">'+S2("Before you leave: if either reading is "+CFG.bp.now[0]+" or more on top or "+CFG.bp.now[1]+" or more underneath, call the coordinator now and stay with the person until you have spoken. If the score for the two mood questions is 3 or more, give the person the program card with the 988 number. If the home has no working heat in winter, call the coordinator today.")+"</div>"
+    +"<p class='small'>"+S2("Would you like the coordinator of the SILVER program to call you about visits or other help it can give?")+" "+bx("Yes")+bx("No")+"</p>";
+  return h+"</div>";}
+
+/* ---------- coordinator and administrator: results, calls asked for, and (administrator) the quality check ---------- */
+function vKpc(){const adm=me().role==="admin",cg=+UI.kcg||0,rs=S.kr,cur=rs[rs.length-1];
+  let h=noteHtml()+"<h1>Household survey</h1><p class='muted'>Knowledge, practice and coverage (KPC) among people at or above each community's census age, in the three communities. One person in each sampled household, chosen at random by the tablet. Each figure has its 95% confidence interval (Wilson method) beneath it.</p>";
+  h+='<div class="row"><select id="kcg" aria-label="Community">'+[[0,"All three communities"]].concat(CFG.comm.map((m,i)=>[i+1,m.n])).map(o=>'<option value="'+o[0]+'"'+(cg===o[0]?" selected":"")+">"+esc(o[1])+"</option>").join("")+'</select><button data-act="kvis" class="'+(UI.kvis?"on":"")+'">'+(UI.kvis?"Hide":"Show")+" round 1 by volunteer visits</button>"+'<button data-act="kform">The questionnaire</button></div>';
+  // progress
+  h+='<h2 class="rep">1. Progress</h2><div class="card">'+tbl(["Round","Dates","#Drawn","#Interviewed","#Not interviewed","#Still open"],rs.map(r=>{const L=S.ks.filter(s=>s.r===r.k&&(!cg||s.cg===cg)),o=L.filter(s=>["todo","cb"].includes(s.st)).length,d=L.filter(s=>s.st==="done").length;
+      return"<tr><td>"+esc(r.n)+(r.b>=TODAY?" (in progress)":"")+"</td><td class='small'>"+fmtD(r.a)+" to "+fmtD(r.b)+"</td><td class='n'>"+L.length+"</td><td class='n'>"+d+"</td><td class='n'>"+(L.length-d-o)+"</td><td class='n'>"+o+"</td></tr>";}))
+    +"<p class='small muted'>"+Math.round(CFG.kpc.n/(CFG.kpc.resp/100))+" households are drawn for each round, so that about "+CFG.kpc.n+" give an interview if "+CFG.kpc.resp+"% do. A household that cannot be interviewed is not replaced. With 300 interviews, a figure near 50% has a margin of about 6 points either way.</p></div>";
+  // indicators
+  const K0=kDone(0,cg),K1=kDone(1,cg),KV=kDone(1,cg,true),KN=kDone(1,cg,false);
+  const head=["Indicator","Baseline","Round 1"].concat(UI.kvis?["Round 1: visited","Round 1: not visited"]:[]);let sn=2;
+  for(const [g,L] of KIND){h+='<h2 class="rep">'+(sn++)+". "+esc(g)+'</h2><div class="card"><div class="tblwrap"><table><tr>'+head.map((x,i)=>"<th"+(i?' class="n"':"")+">"+esc(x)+"</th>").join("")+"</tr>"
+      +L.map(ind=>"<tr><td>"+esc(ind[0])+(ind[2]?'<div class="small muted">'+esc(ind[2])+"</div>":"")+"</td>"+kCell(ind,K0)+kCell(ind,K1)+(UI.kvis?kCell(ind,KV)+kCell(ind,KN):"")+"</tr>").join("")+"</table></div>"
+      +(g==="Coverage of the program"?kRegCheck(cg,K1):"")+"</div>";}
+  h+='<div class="note">* Fewer than 30 people in the denominator: read with care. '+(UI.kvis?"The two round 1 columns compare people the volunteers reach with those they do not. The groups differ in other ways too (the volunteers visit those who said yes at the census), so a difference is not proof that the visits caused it. ":"")+"Each person counts once, whether one or two older adults live in the household; weighting by the number of older adults would change the figures little in the example.</div>";
+  // statements
+  h+='<h2 class="rep">'+(sn++)+'. The nine statements: answered correctly</h2><div class="card"><div class="tblwrap"><table><tr><th>Statement</th><th>Correct answer</th><th class="n">Baseline</th><th class="n">Round 1</th></tr>'
+    +Object.keys(KTRUE).map(k=>{const ind=[KIX[k][2],a=>a[k]==null||a[k]==="r"?null:a[k]===KTRUE[k]?1:0];return"<tr><td>"+esc(ind[0])+"</td><td>"+(KTRUE[k]==="t"?"True":"False")+"</td>"+kCell(ind,K0)+kCell(ind,K1)+"</tr>";}).join("")+"</table></div></div>";
+  // calls asked for
+  const C=S.kcall.filter(c=>{const s=S.ks.find(x=>x.id===c.ks);return!cg||s.cg===cg;});
+  h+='<h2 class="rep">'+(sn++)+'. Calls asked for at an interview</h2><div class="card"><p class="small muted">Only people who said yes to a call are listed, with what the answers showed. Nothing else from the interview is shared.</p>'
+    +(C.length?tbl(["Person","Phone","Asked","Reasons",""],C.map(c=>{const s=S.ks.find(x=>x.id===c.ks),h2=IX.kh(s.h),P=kResp(s);return"<tr><td>"+esc(P.name)+" ("+P.age+")<div class='small muted'>"+esc(h2.addr)+", "+esc(h2.place)+"</div></td><td>"+esc(h2.phone||"No phone")+"</td><td>"+fmtD(c.d)+"</td><td class='small'>"+esc(c.why.join("; "))+"</td><td>"+(c.done?chip("Called "+fmtD(c.done),"good"):me().role==="coord"?'<button data-act="kcalled" data-id="'+c.id+'">Called</button>':chip("Not yet called","warn"))+"</td></tr>";})):"<p>None.</p>")+"</div>";
+  if(adm)h+=kQual(cur.k,cg)+kList(cur.k,cg);
+  return h;}
+// survey estimate against the register: elders the register shows visited in the past 2 months, out of the people in the census frame
+function kRegCheck(cg,K1){const v=K1.map(k=>kY("E5")(k.a)).filter(x=>x!=null);if(!v.length)return"";const w=wilson(sum(v),v.length),from=addD(TODAY,-61),
+    num=S.p.filter(p=>(!cg||p.cg===cg)&&visitsOf(p.id).some(x=>x.d>=from)).length,den=sum(S.kh.filter(h=>!cg||h.cg===cg).map(h=>h.people.length)),r=num/den,out=r<w[0]||r>w[1];
+  return'<p class="small'+(out?"":" muted")+'"><b>Against the register:</b> '+num+" of the "+den+" people listed in the census frame ("+Math.round(100*r)+"%) had a volunteer visit in the past 2 months. "+(out?"This is outside the survey's interval for round 1. Check the census list, the sample, and how the question is asked.":"This is inside the survey's interval for round 1.")+"</p>";}
+function kQual(r,cg){const L=S.ks.filter(s=>s.r===r&&(!cg||s.cg===cg)),ens=[...new Set(L.map(s=>s.by))].map(id=>IX.w[id]);
+  const flags=s=>{const k=s.k,F=[];if(!k||!k.t)return F;const m=(k.t.b-k.t.a)/60000;if(m<KQT.mins)F.push("under "+KQT.mins+" minutes");
+    for(const [c] of KSEC){const n=KQ.filter(Q=>Q[1]===c&&k.a[Q[0]]!=null).length;if(n>=KQT.minQ&&k.sec[c]/n<KQT.perQ)F.push("section "+c+" read too fast");}
+    const st=Object.keys(KTRUE).map(x=>k.a[x]);if(new Set(st).size===1)F.push("the same answer to every statement");if(k.bp==="y"&&k.s1===k.s2&&k.d1===k.d2)F.push("two identical readings");
+    const before=L.filter(x=>x!==s&&x.by===s.by&&x.k&&x.k.t&&x.k.t.a<k.t.a&&x.k.t.b>k.t.a);if(before.length)F.push("started before the last interview ended");return F;};
+  let h='<h2 class="rep">Quality check by enumerator, '+esc(S.kr.find(x=>x.k===r).n.toLowerCase())+"</h2><div class='card'>"+tbl(["Enumerator","#Interviewed","#Not interviewed","#Still open","#Shortest","#Average","#Longest","#Flagged"],ens.map(w=>{const A=L.filter(s=>s.by===w.id),D=A.filter(s=>s.st==="done"),m=D.map(s=>(s.k.t.b-s.k.t.a)/60000);
+      return"<tr><td>"+esc(w.name)+"</td><td class='n'>"+D.length+"</td><td class='n'>"+A.filter(s=>!["todo","cb","done"].includes(s.st)).length+"</td><td class='n'>"+A.filter(s=>["todo","cb"].includes(s.st)).length+"</td><td class='n'>"+(m.length?Math.round(Math.min(...m))+" min":"")+"</td><td class='n'>"+(m.length?Math.round(mean(m))+" min":"")+"</td><td class='n'>"+(m.length?Math.round(Math.max(...m))+" min":"")+"</td><td class='n'>"+D.filter(s=>flags(s).length).length+"</td></tr>";}))
+    +"<p class='small muted'>An interview is flagged when it took under "+KQT.mins+" minutes, when a section of "+KQT.minQ+" or more questions averaged under "+KQT.perQ+" seconds a question, when all nine statements got the same answer, when the two readings were identical, or when it started before the same enumerator's previous interview ended. A flag is a reason to ask, not proof of a problem.</p>";
+  const fl=L.filter(s=>s.st==="done"&&flags(s).length);if(fl.length)h+=tbl(["Household","Enumerator","Date","Why flagged",""],fl.map(s=>"<tr><td>"+IX.kh(s.h).no+"</td><td>"+esc(IX.w[s.by].name)+"</td><td>"+fmtD(s.k.d)+"</td><td class='small'>"+esc(flags(s).join("; "))+'</td><td><button data-act="kview" data-id="'+s.id+'">Open</button></td></tr>'));
+  // the baseline's flags, which the example data contains
+  if(r!==0){const b=S.ks.filter(s=>s.r===0&&s.st==="done"&&(!cg||s.cg===cg)&&flags(s).length).length;h+="<p class='small muted'>Baseline: "+b+" interviews flagged.</p>";}
+  return h+"</div>";}
+function kList(r,cg){const D=S.ks.filter(s=>s.r===r&&s.st==="done"&&(!cg||s.cg===cg)).sort((a,b)=>cmp(b.k.t.a,a.k.t.a));
+  return'<h2 class="rep">Interviews in '+esc(S.kr.find(x=>x.k===r).n.toLowerCase())+"</h2><div class='card'>"+tbl(["Household","Person","Enumerator","Date","#Minutes",""],D.slice(0,UI.all?999:10).map(s=>{const P=kResp(s);return"<tr><td>"+IX.kh(s.h).no+"</td><td>"+esc(P.name)+"</td><td>"+esc(IX.w[s.by].name)+"</td><td>"+fmtD(s.k.d)+"</td><td class='n'>"+Math.round((s.k.t.b-s.k.t.a)/60000)+'</td><td><button data-act="kview" data-id="'+s.id+'">Open</button></td></tr>';}))
+    +(D.length>10&&!UI.all?'<button class="link" data-act="all">Show all '+D.length+"</button>":"")+"</div>";}
+function vKview(){const s=S.ks.find(x=>x.id===UI.kid),k=s.k,h=IX.kh(s.h),P=kResp(s),b=kBp(k),lab=(Q,v)=>v==="r"?KDEC[1]:Q[3]==="num"?v+" days":(Q[3].find(o=>o[0]===v)||[,v])[1];
+  let o='<button class="link" data-act="back">‹ Back</button><h1>'+h.no+"</h1><p class='muted'>"+esc(P.name)+", "+P.age+". "+esc(S.kr.find(x=>x.k===s.r).n)+", "+fmtD(k.d)+", "+esc(IX.w[s.by].name)+". "+Math.round((k.t.b-k.t.a)/60000)+" minutes.</p>";
+  for(const [c,name] of KSEC){const A=KQ.filter(Q=>Q[1]===c&&k.a[Q[0]]!=null);o+='<div class="card"><h3><span class="notr">'+c+".</span> "+esc(name)+' <span class="small muted">'+k.sec[c]+" seconds</span></h3>"+tbl(["Question","Answer"],A.map(Q=>"<tr><td class='small'><span class='notr'>"+Q[0]+".</span> "+esc(Q[2])+"</td><td>"+esc(lab(Q,k.a[Q[0]]))+(KTRUE[Q[0]]&&k.a[Q[0]]===KTRUE[Q[0]]?" <span class='notr'>✓</span>":"")+"</td></tr>"))
+    +(c==="L"?"<p>"+(b?"Readings "+k.s1+"/"+k.d1+" and "+k.s2+"/"+k.d2+"; average "+b.join("/")+".":"Blood pressure not taken.")+"</p>":"")+"</div>";}
+  return o;}
+XV.kdo=vKdo;XV.kpc=vKpc;XM.kint=vKint;XM.kform=vKform;XM.kview=vKview;
+Object.assign(XACT,{kopen:d=>{kStart(d.id);render();},kcancel:()=>{UI.F=null;UI.mode=null;UI.tab="kdo";render();},ksave:kSave,
+  kform:()=>{UI.back={tab:UI.tab};UI.mode="kform";render();},kview:d=>{UI.kid=d.id;UI.mode="kview";render();},kvis:()=>{UI.kvis=!UI.kvis;UI.keep=true;render();},
+  kcalled:d=>{const c=S.kcall.find(x=>x.id===d.id);c.done=TODAY;UI.note=["Recorded as called."];UI.keep=true;render();}});
 /* ---------- languages: English and Spanish ---------- */
 /* The screens are written in English. After each screen is drawn, every piece of text is looked up in a list of Spanish
    translations (src/es.js), keyed by the English text. Names, numbers and dates are taken out before the lookup and put back
@@ -960,10 +1214,11 @@ const MONES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","
 let TRN=null,TRNsize=0;const TRC={es:new Map()};
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 /* The names the app knows, longest first, so that they are kept as they are. Rebuilt when new people are added. */
-function trNames(){const n=S.p.length+S.w.length+(S.cen?S.cen.reduce((a,c)=>a+1+(c.people||[]).length,0):0);if(TRN&&n===TRNsize)return TRN;TRNsize=n;
+function trNames(){const n=S.p.length+S.w.length+(S.cen?S.cen.reduce((a,c)=>a+1+(c.people||[]).length,0):0)+(S.kh?S.kh.length:0);if(TRN&&n===TRNsize)return TRN;TRNsize=n;
   const set=new Set();for(const p of S.p)set.add(p.name);for(const w of S.w)set.add(w.name);for(const x of PLACES)set.add(x.n);
   for(const m of CFG.comm){set.add(m.n);set.add(m.hostN);}set.add(CEN.area);set.add(CFG.practice);
   if(S.cen)for(const c of S.cen){if(c.addr)set.add(c.addr);for(const r of c.people||[])if(r.name)set.add(r.name);}
+  if(S.kh)for(const h of S.kh){set.add(h.addr);set.add(h.no);for(const r of h.people)set.add(r.name);}
   const a=[...set].filter(x=>x&&x.length>2).sort((x,y)=>y.length-x.length).map(reEsc);
   TRN=new RegExp("(?:"+a.join("|")+")","g");TRC.es.clear();return TRN;}
 const MONRE="(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
@@ -2437,7 +2692,276 @@ const ES={
 "SNAP application submitted on {0} with no decision recorded.": "Solicitud de SNAP enviada el {0}, sin decisión registrada.",
 "LIHEAP, heating or cooling (Health Care Authority) application submitted on {0} with no decision recorded.": "Solicitud de LIHEAP, calefacción o enfriamiento (Health Care Authority), enviada el {0}, sin decisión registrada.",
 "dollars": "dólares",
-"each {0} minutes": "cada {0} minutos"
+"each {0} minutes": "cada {0} minutos",
+/* household survey (NM 0.4) */
+"Heating, cooling and alarms": "Calefacción, enfriamiento y alarmas",
+"Home safety and falls": "Seguridad en el hogar y caídas",
+"Vaccines": "Vacunas",
+"Eyes and ears": "Vista y oído",
+"Help and services": "Ayuda y servicios",
+"What people say": "Lo que dice la gente",
+"Food": "Alimentos",
+"Medicines": "Medicamentos",
+"Mood": "Estado de ánimo",
+"Activity": "Actividad física",
+"Read the name of each shot. Not sure is a valid answer.": "Lea el nombre de cada vacuna. «No está seguro» es una respuesta válida.",
+"I will read some sentences. For each one, tell me if you think it is true or false. If you are not sure, it is fine to say you don't know.": "Le voy a leer unas frases. Para cada una, dígame si cree que es verdadera o falsa. Si no está seguro, puede decir que no sabe.",
+"If the person speaks of harming themselves, stop the interview, stay with the person and call {0} together. Then call the coordinator.": "Si la persona habla de hacerse daño, detenga la entrevista, quédese con ella y llamen juntos al {0}. Después llame al coordinador.",
+"Do not count tobacco used in ceremonies or prayer.": "No cuente el tabaco usado en ceremonias o en oración.",
+"Does the home have heating that works?": "¿Tiene la casa calefacción que funcione?",
+"Last winter, was the home kept warm enough?": "El invierno pasado, ¿se mantuvo la casa suficientemente caliente?",
+"In the past {0} months, has the household been free of any shutoff notice for electricity or fuel?": "En los últimos {0} meses, ¿ha estado el hogar libre de avisos de corte de luz o de combustible?",
+"Is there a working air conditioner or evaporative cooler in the home?": "¿Hay en la casa un aire acondicionado o un enfriador evaporativo (swamp cooler) que funcione?",
+"Is there a working smoke alarm? (Ask to press the test button.)": "¿Hay una alarma de humo que funcione? (Pida permiso para oprimir el botón de prueba.)",
+"Is there a working carbon monoxide alarm? (Ask to press the test button.)": "¿Hay una alarma de monóxido de carbono que funcione? (Pida permiso para oprimir el botón de prueba.)",
+"Is there a grab bar by the tub or shower?": "¿Hay una barra de apoyo junto a la tina o la regadera?",
+"Is there a non-slip mat or strips in the tub or shower?": "¿Hay un tapete o tiras antideslizantes en la tina o la regadera?",
+"Is there a lamp that can be reached from the bed?": "¿Hay una lámpara que se pueda alcanzar desde la cama?",
+"Is the path from the bed to the bathroom lit at night?": "¿Está iluminado de noche el camino de la cama al baño?",
+"Have you fallen in the past {0} months?": "¿Se ha caído en los últimos {0} meses?",
+"Did you tell a doctor or nurse about the fall?": "¿Le contó a un médico o a una enfermera de la caída?",
+"Have you had an eye exam in the past two years?": "¿Le han hecho un examen de la vista en los últimos dos años?",
+"Is there a doctor, nurse or clinic you usually go to for health care?": "¿Hay un médico, una enfermera o una clínica adonde suele ir para su atención médica?",
+"Have you seen a doctor, nurse or physician assistant in the past {0} months?": "¿Ha visto a un médico, una enfermera o un asistente médico en los últimos {0} meses?",
+"If you were sick or hurt, is there someone who would check on you?": "Si se enfermara o se lastimara, ¿hay alguien que vendría a ver cómo está?",
+"Do you know a phone number to call for help with services for older people, such as meals or help with a heating bill?": "¿Sabe a qué número llamar para pedir ayuda con servicios para personas mayores, como comidas o ayuda con la cuenta de la calefacción?",
+"In the past {0} months, has a SILVER volunteer visited you at home?": "En los últimos {0} meses, ¿lo ha visitado en su casa un voluntario de SILVER?",
+"At that visit, did the volunteer check your blood pressure?": "En esa visita, ¿le tomó la presión el voluntario?",
+"In the past {0} months, has a community health worker, promotora or community health representative come to help you?": "En los últimos {0} meses, ¿ha venido a ayudarle un trabajador comunitario de salud, una promotora o un representante comunitario de salud (CHR)?",
+"An older person's home should be kept at {0}°F or warmer in winter.": "En invierno, la casa de una persona mayor debe mantenerse a {0} °F o más.",
+"It is safe to heat a home with the oven for a few hours.": "Es seguro calentar la casa con el horno por unas horas.",
+"Carbon monoxide has a smell that warns you.": "El monóxido de carbono tiene un olor que le avisa.",
+"On a very hot day, an older person should drink water even when not thirsty.": "En un día de mucho calor, una persona mayor debe tomar agua aunque no tenga sed.",
+"Most falls in older people cannot be prevented.": "La mayoría de las caídas de las personas mayores no se pueden prevenir.",
+"High blood pressure usually causes headaches, so you can tell when it is high.": "La presión alta suele causar dolor de cabeza, así que uno se da cuenta cuando la tiene alta.",
+"A flu shot is needed every year.": "Hay que vacunarse contra la gripe cada año.",
+"Feeling down most days is a normal part of getting older.": "Sentirse decaído casi todos los días es normal al envejecer.",
+"Stopping smoking after age {0} still helps your health.": "Dejar de fumar después de los {0} años todavía ayuda a la salud.",
+"Do you take any medicine every day that a doctor prescribed?": "¿Toma todos los días algún medicamento que le recetó un médico?",
+"In the past {0} days, did you take all your medicines as the doctor said?": "En los últimos {0} días, ¿tomó todos sus medicamentos como le indicó el médico?",
+"In the past {0} months, were you able to refill every medicine before it ran out?": "En los últimos {0} meses, ¿pudo volver a surtir cada medicamento antes de que se le acabara?",
+"In the past {0} months, has a doctor, nurse or pharmacist gone over all your medicines with you?": "En los últimos {0} meses, ¿ha revisado con usted todos sus medicamentos un médico, una enfermera o un farmacéutico?",
+"In a usual week, on how many days are you active for at least {0} minutes, for example walking, gardening or dancing?": "En una semana normal, ¿cuántos días se mantiene activo por lo menos {0} minutos, por ejemplo caminando, trabajando en el jardín o bailando?",
+"Do you do exercises for balance or leg strength on at least {0} days a week?": "¿Hace ejercicios de equilibrio o para fortalecer las piernas por lo menos {0} días a la semana?",
+"In the past {0} days, have you gone without cigarettes, cigars, chewing tobacco, snuff and vapes?": "En los últimos {0} días, ¿ha estado sin cigarrillos, puros, tabaco de mascar, rapé ni vapeadores?",
+"In the past {0} months, has a doctor, nurse or health worker advised you to quit?": "En los últimos {0} meses, ¿le ha aconsejado dejarlo un médico, una enfermera o un trabajador de salud?",
+"Do you know a phone number you can call for free help to quit?": "¿Sabe a qué número puede llamar para recibir ayuda gratuita para dejarlo?",
+"Has your blood pressure been checked in the past {0} months?": "¿Le han tomado la presión en los últimos {0} meses?",
+"Has a doctor or nurse ever told you that you have high blood pressure?": "¿Alguna vez un médico o una enfermera le ha dicho que tiene la presión alta?",
+"Are you taking medicine for your blood pressure now?": "¿Toma ahora medicamento para la presión?",
+"Is it all right to check your blood pressure now?": "¿Me permite tomarle la presión ahora?",
+"Yes, it sounded": "Sí, sonó",
+"No alarm, or it did not sound": "No hay alarma, o no sonó",
+"True": "Verdadero",
+"False": "Falso",
+"Don't know": "No sabe",
+"Declined to answer": "No quiso contestar",
+"Agrees to the interview": "Acepta la entrevista",
+"Not at home, come back": "No está en casa; volver",
+"Refuses": "No acepta",
+"Cannot answer (too ill or confused)": "No puede contestar (muy enfermo o confundido)",
+"Moved, vacant or not found": "Se mudó, desocupada o no se encontró",
+"agrees to the interview": "aceptó la entrevista",
+"not at home, come back": "no estaba en casa; volver",
+"refuses": "no aceptó",
+"cannot answer (too ill or confused)": "no pudo contestar (muy enfermo o confundido)",
+"moved, vacant or not found": "se mudó, desocupada o no se encontró",
+"{0}, not at home, come back": "{0}, no estaba en casa; volver",
+"{0}, refuses": "{0}, no aceptó",
+"We are asking some older people in {0}, chosen by chance, about their health, their homes and the help they get. It takes about {1} minutes. At the end, if you agree, we will check your blood pressure. What you say is kept private. You may skip any question or stop at any time.": "Estamos preguntando a algunas personas mayores de {0}, escogidas al azar, sobre su salud, su casa y la ayuda que reciben. Toma unos {1} minutos. Al final, si usted está de acuerdo, le tomaremos la presión. Lo que nos diga se mantiene en privado. Puede no contestar cualquier pregunta o parar en cualquier momento.",
+"We are asking some older people in this community, chosen by chance, about their health, their homes and the help they get. It takes about {0} minutes. At the end, if you agree, we will check your blood pressure. What you say is kept private. You may skip any question or stop at any time.": "Estamos preguntando a algunas personas mayores de esta comunidad, escogidas al azar, sobre su salud, su casa y la ayuda que reciben. Toma unos {0} minutos. Al final, si usted está de acuerdo, le tomaremos la presión. Lo que nos diga se mantiene en privado. Puede no contestar cualquier pregunta o parar en cualquier momento.",
+"Household survey": "Encuesta de hogares",
+"Household number": "Número del hogar",
+"Round": "Ronda",
+"Person interviewed": "Persona entrevistada",
+"Start and end time": "Hora de inicio y de fin",
+"One older adult in each household in the sample, chosen at random by the tablet. Interview only that person. About {0} minutes. Skip a question when the words Ask if do not apply.": "Una persona mayor en cada hogar de la muestra, escogida al azar por la tableta. Entreviste solo a esa persona. Unos {0} minutos. Salte una pregunta cuando no se cumpla lo que dice «Preguntar si».",
+"Ask if": "Preguntar si",
+"days ({0} to {1})": "días (de {0} a {1})",
+"Reading {0}:": "Lectura {0}:",
+"Reading {0}": "Lectura {0}",
+"Before you leave: if either reading is {0} or more on top or {1} or more underneath, call the coordinator now and stay with the person until you have spoken. If the score for the two mood questions is {2} or more, give the person the program card with the {3} number. If the home has no working heat in winter, call the coordinator today.": "Antes de irse: si cualquiera de las lecturas es de {0} o más arriba o de {1} o más abajo, llame ahora al coordinador y quédese con la persona hasta haber hablado con él. Si el puntaje de las dos preguntas sobre el ánimo es de {2} o más, déle a la persona la tarjeta del programa con el número {3}. Si la casa no tiene calefacción que funcione en invierno, llame hoy al coordinador.",
+"Would you like the coordinator of the SILVER program to call you about visits or other help it can give?": "¿Le gustaría que el coordinador del programa SILVER lo llame para hablar de las visitas o de otra ayuda que el programa puede dar?",
+"Survey": "Encuesta",
+"Round {0} of the household survey, {1} to {2}.": "Ronda {0} de la encuesta de hogares, del {1} al {2}.",
+"Interview only the person the tablet chose in each household.": "Entreviste solo a la persona que escogió la tableta en cada hogar.",
+"About {0} minutes.": "Unos {0} minutos.",
+"{0} interviewed": "{0} entrevistados",
+"The questionnaire": "El cuestionario",
+"Household": "Hogar",
+"Person to interview": "Persona que se entrevista",
+"Every household in your part of the sample has been visited.": "Se ha visitado cada hogar de su parte de la muestra.",
+"The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, health workers and the clinic never see them.": "La encuesta es independiente de las visitas. Sus respuestas llegan solo al administrador; el coordinador ve solo los resultados y las llamadas que una persona pide. Los voluntarios, los trabajadores de salud y la clínica nunca las ven.",
+"The tablet chose": "La tableta escogió",
+"{0} years, woman": "{0} años, mujer",
+"{0} years, man": "{0} años, hombre",
+"Interview only this person. If he or she is not at home, come back another day; do not choose someone else.": "Entreviste solo a esta persona. Si no está en casa, vuelva otro día; no escoja a otra persona.",
+"What happened?": "¿Qué pasó?",
+"Save the interview": "Guardar la entrevista",
+"Choose what happened.": "Elija lo que pasó.",
+"Some answers are missing. They are marked above. Use Declined to answer when the person does not want to answer.": "Faltan algunas respuestas. Están marcadas arriba. Use «No quiso contestar» cuando la persona no quiera responder.",
+"Before you leave": "Antes de irse",
+"The answers show": "Las respuestas muestran",
+"Blood pressure reading of {0}": "Lectura de presión de {0}",
+"No working heat": "No hay calefacción que funcione",
+"No working smoke alarm": "No hay alarma de humo que funcione",
+"No working carbon monoxide alarm": "No hay alarma de monóxido de carbono que funcione",
+"Food ran short in the past year": "Faltó comida en el último año",
+"Mood questions: score of {0} or more": "Preguntas sobre el ánimo: puntaje de {0} o más",
+"Yes is the event here, as in the every-visit question.": "Aquí «Sí» es el suceso, como en la pregunta de cada visita.",
+"Published screening question: Yes is the event.": "Pregunta de detección publicada: «Sí» es el suceso.",
+"The volunteers come from the senior center, parish or chapter house. Do not explain further.": "Los voluntarios vienen del centro para personas mayores, de la parroquia o de la casa capitular. No explique más.",
+"Seated, back supported, feet flat, arm resting at heart level, after {0} minutes of rest. Take two readings a minute apart.": "Sentado, con la espalda apoyada, los pies en el piso y el brazo apoyado a la altura del corazón, después de {0} minutos de descanso. Tome dos lecturas con un minuto de diferencia.",
+"{0} saved: interview with {1}.": "{0} guardado: entrevista con {1}.",
+"CALL THE COORDINATOR NOW about {0}'s blood pressure reading ({1}). Stay with her until you have spoken to the coordinator.": "LLAME AHORA AL COORDINADOR por la lectura de presión arterial de {0} ({1}). Quédese con ella hasta haber hablado con el coordinador.",
+"CALL THE COORDINATOR NOW about {0}'s blood pressure reading ({1}). Stay with him until you have spoken to the coordinator.": "LLAME AHORA AL COORDINADOR por la lectura de presión arterial de {0} ({1}). Quédese con él hasta haber hablado con el coordinador.",
+"Tell {0} the reading ({1}) and that it is worth checking with a doctor or nurse.": "Dígale a {0} la lectura ({1}) y que vale la pena consultarlo con un médico o una enfermera.",
+"Call the coordinator today: there is no working heat in this home.": "Llame hoy al coordinador: en esta casa no hay calefacción que funcione.",
+"Give {0} the program card with the {1} number.": "Déle a {0} la tarjeta del programa con el número {1}.",
+"{0} asked for a call. The coordinator will see the request.": "{0} pidió una llamada. El coordinador verá la solicitud.",
+"{0} saved: not at home. It is on your call-back list (visit {1} of {2}).": "{0} guardado: no estaba en casa. Está en su lista para volver (visita {1} de {2}).",
+"{0} saved: not at home. That was visit {1}, so the household is closed without an interview. Do not replace it with another household.": "{0} guardado: no estaba en casa. Fue la visita {1}, así que el hogar se cierra sin entrevista. No lo reemplace con otro hogar.",
+"{0} saved: refuses": "{0} guardado: no aceptó",
+"{0} saved: cannot answer (too ill or confused)": "{0} guardado: no pudo contestar (muy enfermo o confundido)",
+"{0} saved: moved, vacant or not found": "{0} guardado: se mudó, desocupada o no se encontró",
+"Do not replace it with another household.": "No lo reemplace con otro hogar.",
+"Knowledge, practice and coverage (KPC) among people at or above each community's census age, in the three communities. One person in each sampled household, chosen at random by the tablet. Each figure has its {0}% confidence interval (Wilson method) beneath it.": "Conocimientos, prácticas y cobertura (KPC) entre las personas que tienen la edad del censo de su comunidad o más, en las tres comunidades. Una persona en cada hogar de la muestra, escogida al azar por la tableta. Debajo de cada cifra está su intervalo de confianza del {0} % (método de Wilson).",
+"All three communities": "Las tres comunidades",
+"Show round {0} by volunteer visits": "Mostrar la ronda {0} según las visitas de voluntarios",
+"Hide round {0} by volunteer visits": "Ocultar la ronda {0} según las visitas de voluntarios",
+"{0}. Progress": "{0}. Avance",
+"Dates": "Fechas",
+"Drawn": "Sorteados",
+"Interviewed": "Entrevistados",
+"Not interviewed": "No entrevistados",
+"Still open": "Todavía abiertos",
+"Baseline": "Línea de base",
+"Round {0}": "Ronda {0}",
+"Round {0} (in progress)": "Ronda {0} (en curso)",
+"{0} households are drawn for each round, so that about {1} give an interview if {2}% do. A household that cannot be interviewed is not replaced. With {3} interviews, a figure near {4}% has a margin of about {5} points either way.": "Se sortean {0} hogares en cada ronda, para que unos {1} den una entrevista si lo hace el {2} %. Un hogar que no se puede entrevistar no se reemplaza. Con {3} entrevistas, una cifra cercana al {4} % tiene un margen de unos {5} puntos hacia arriba o hacia abajo.",
+"{0}. Coverage of the program": "{0}. Cobertura del programa",
+"{0}. Vaccines and checks": "{0}. Vacunas y controles",
+"{0}. The home": "{0}. La casa",
+"{0}. Practices": "{0}. Prácticas",
+"{0}. Knowledge and support": "{0}. Conocimientos y apoyo",
+"{0}. Health": "{0}. Salud",
+"{0}. The nine statements: answered correctly": "{0}. Las nueve frases: respuestas correctas",
+"{0}. Calls asked for at an interview": "{0}. Llamadas pedidas en una entrevista",
+"Indicator": "Indicador",
+"Round {0}: visited": "Ronda {0}: visitados",
+"Round {0}: not visited": "Ronda {0}: no visitados",
+"Visited at home by a SILVER volunteer in the past {0} months": "Visitado en casa por un voluntario de SILVER en los últimos {0} meses",
+"Blood pressure checked at that visit": "Presión tomada en esa visita",
+"Of those visited": "De los visitados",
+"Helped by a community health worker, promotora or CHR in the past {0} months": "Ayudado por un trabajador comunitario de salud, una promotora o un CHR en los últimos {0} meses",
+"Flu shot since August": "Vacuna contra la gripe desde agosto",
+"COVID-{0} shot since August": "Vacuna contra el COVID-{0} desde agosto",
+"Pneumonia shot, ever": "Vacuna contra la neumonía, alguna vez",
+"Both doses of the shingles shot": "Las dos dosis de la vacuna contra el herpes zóster",
+"RSV shot": "Vacuna contra el VRS",
+"Eye exam in the past two years": "Examen de la vista en los últimos dos años",
+"Hearing tested in the past two years": "Prueba de audición en los últimos dos años",
+"Of those who have difficulty hearing": "De quienes tienen dificultad para oír",
+"Wears hearing aids on most days": "Usa los audífonos la mayoría de los días",
+"Of those who have hearing aids": "De quienes tienen audífonos",
+"Blood pressure checked in the past {0} months": "Presión tomada en los últimos {0} meses",
+"Seen by a doctor, nurse or physician assistant in the past {0} months": "Atendido por un médico, una enfermera o un asistente médico en los últimos {0} meses",
+"Has a usual place of health care": "Tiene un lugar habitual de atención médica",
+"Working smoke alarm, tested": "Alarma de humo que funciona, probada",
+"Working carbon monoxide alarm, tested": "Alarma de monóxido de carbono que funciona, probada",
+"Heated without the oven or stove top": "Se calienta sin el horno ni las hornillas",
+"Kept warm enough last winter": "Suficientemente caliente el invierno pasado",
+"Kept cool enough last summer": "Suficientemente fresca el verano pasado",
+"No shutoff notice in the past {0} months": "Sin aviso de corte en los últimos {0} meses",
+"Grab bar by the tub or shower": "Barra de apoyo junto a la tina o la regadera",
+"Non-slip mat or strips in the tub or shower": "Tapete o tiras antideslizantes en la tina o la regadera",
+"Path from the bed to the bathroom lit at night": "Camino de la cama al baño iluminado de noche",
+"No fall in the past {0} months": "Ninguna caída en los últimos {0} meses",
+"Told a doctor or nurse about the fall": "Le contó la caída a un médico o a una enfermera",
+"Of those who fell": "De quienes se cayeron",
+"Took all medicines as the doctor said in the past {0} days": "Tomó todos los medicamentos como indicó el médico en los últimos {0} días",
+"Of those with a daily prescribed medicine": "De quienes toman a diario un medicamento recetado",
+"Refilled every medicine before it ran out": "Surtió cada medicamento antes de que se acabara",
+"Medicines gone over by a doctor, nurse or pharmacist in the past {0} months": "Medicamentos revisados por un médico, una enfermera o un farmacéutico en los últimos {0} meses",
+"Active for {0} minutes on {1} or more days a week": "Activo {0} minutos {1} o más días a la semana",
+"Balance or leg-strength exercises on {0} or more days a week": "Ejercicios de equilibrio o de fuerza en las piernas {0} o más días a la semana",
+"No commercial tobacco in the past {0} days": "Sin tabaco comercial en los últimos {0} días",
+"Advised to quit in the past {0} months": "Le aconsejaron dejarlo en los últimos {0} meses",
+"Of those who use tobacco": "De quienes usan tabaco",
+"Knows a number for free help to quit": "Sabe un número de ayuda gratuita para dejarlo",
+"Knows a number to call for services for older people": "Sabe a qué número llamar para servicios para personas mayores",
+"Answers at least {0} of the {1} statements correctly": "Contesta bien por lo menos {0} de las {1} frases",
+"Someone would check on them if sick or hurt": "Alguien vendría a ver cómo está si se enferma o se lastima",
+"Food: neither statement true in the past {0} months": "Alimentos: ninguna de las dos frases fue cierta en los últimos {0} meses",
+"Mood: PHQ-{0} score below {1}": "Ánimo: puntaje del PHQ-{0} menor de {1}",
+"Blood pressure below {0}": "Presión arterial por debajo de {0}",
+"Of those taking medicine for it (average of two readings)": "De quienes toman medicamento para ella (promedio de dos lecturas)",
+"Of those never told they have high blood pressure": "De quienes nunca supieron que tienen la presión alta",
+"Against the register:": "Frente al registro:",
+"{0} of the {1} people listed in the census frame ({2}%) had a volunteer visit in the past {3} months.": "{0} de las {1} personas de la lista del censo ({2} %) recibieron la visita de un voluntario en los últimos {3} meses.",
+"This is inside the survey's interval for round {0}.": "Esto está dentro del intervalo de la encuesta para la ronda {0}.",
+"This is outside the survey's interval for round {0}.": "Esto está fuera del intervalo de la encuesta para la ronda {0}.",
+"Check the census list, the sample, and how the question is asked.": "Revise la lista del censo, la muestra y cómo se hace la pregunta.",
+"* Fewer than {0} people in the denominator: read with care.": "* Menos de {0} personas en el denominador: interprételo con cuidado.",
+"Each person counts once, whether one or two older adults live in the household; weighting by the number of older adults would change the figures little in the example.": "Cada persona cuenta una vez, vivan una o dos personas mayores en el hogar; ponderar por el número de personas mayores cambiaría poco las cifras en el ejemplo.",
+"The two round {0} columns compare people the volunteers reach with those they do not.": "Las dos columnas de la ronda {0} comparan a las personas que los voluntarios alcanzan con las que no.",
+"The groups differ in other ways too (the volunteers visit those who said yes at the census), so a difference is not proof that the visits caused it.": "Los grupos difieren también en otras cosas (los voluntarios visitan a quienes dijeron que sí en el censo), así que una diferencia no prueba que las visitas la causaran.",
+"Statement": "Frase",
+"Correct answer": "Respuesta correcta",
+"Only people who said yes to a call are listed, with what the answers showed. Nothing else from the interview is shared.": "Solo aparecen las personas que aceptaron una llamada, con lo que mostraron sus respuestas. No se comparte nada más de la entrevista.",
+"Person": "Persona",
+"Asked": "Pedida",
+"Reasons": "Motivos",
+"No phone": "Sin teléfono",
+"Called {0}": "Llamada el {0}",
+"Called {0} {1}": "Llamada el {0} {1}",
+"Not yet called": "Todavía sin llamar",
+"Called": "Llamada hecha",
+"Recorded as called.": "Registrada como llamada.",
+"None.": "Ninguna.",
+"Quality check by enumerator, round {0}": "Control de calidad por encuestador, ronda {0}",
+"Quality check by enumerator, baseline": "Control de calidad por encuestador, línea de base",
+"Shortest": "Más corta",
+"Longest": "Más larga",
+"{0} min": "{0} min",
+"An interview is flagged when it took under {0} minutes, when a section of {1} or more questions averaged under {2} seconds a question, when all nine statements got the same answer, when the two readings were identical, or when it started before the same enumerator's previous interview ended.": "Se señala una entrevista cuando duró menos de {0} minutos, cuando una sección de {1} o más preguntas promedió menos de {2} segundos por pregunta, cuando las nueve frases recibieron la misma respuesta, cuando las dos lecturas fueron idénticas o cuando empezó antes de que terminara la entrevista anterior del mismo encuestador.",
+"A flag is a reason to ask, not proof of a problem.": "Una señal es motivo para preguntar, no prueba de un problema.",
+"Why flagged": "Por qué se señaló",
+"under {0} minutes": "menos de {0} minutos",
+"the same answer to every statement": "la misma respuesta a todas las frases",
+"two identical readings": "dos lecturas idénticas",
+"started before the last interview ended": "empezó antes de que terminara la entrevista anterior",
+"Baseline: {0} interviews flagged.": "Línea de base: {0} entrevistas señaladas.",
+"Interviews in round {0}": "Entrevistas de la ronda {0}",
+"Interviews in baseline": "Entrevistas de la línea de base",
+"Round {0}, {1}, {2}.": "Ronda {0}, {1}, {2}.",
+"Baseline, {0}, {1}.": "Línea de base, {0}, {1}.",
+"{0} seconds": "{0} segundos",
+"Question": "Pregunta",
+"Answer": "Respuesta",
+"Readings {0} and {1}; average {2}.": "Lecturas {0} y {1}; promedio {2}.",
+"Blood pressure not taken.": "No se tomó la presión.",
+"Interviews wanted in each round": "Entrevistas deseadas en cada ronda",
+"{0} gives a margin of about {1} points either way for a figure near {2}%.": "Con {0} hay un margen de unos {1} puntos hacia arriba o hacia abajo para una cifra cercana al {2} %.",
+"Expected share of drawn households that give an interview, %": "Proporción esperada de hogares sorteados que dan una entrevista, %",
+"The number of households drawn is the interviews wanted divided by this share.": "El número de hogares sorteados es el de entrevistas deseadas dividido entre esta proporción.",
+"Enumerators (census and survey)": "Encuestadores (censo y encuesta)",
+"woman": "mujer",
+"man": "hombre",
+"section A read too fast": "sección A leída demasiado rápido",
+"section B read too fast": "sección B leída demasiado rápido",
+"section C read too fast": "sección C leída demasiado rápido",
+"section D read too fast": "sección D leída demasiado rápido",
+"section E read too fast": "sección E leída demasiado rápido",
+"section F read too fast": "sección F leída demasiado rápido",
+"section G read too fast": "sección G leída demasiado rápido",
+"section H read too fast": "sección H leída demasiado rápido",
+"section I read too fast": "sección I leída demasiado rápido",
+"section J read too fast": "sección J leída demasiado rápido",
+"section K read too fast": "sección K leída demasiado rápido",
+"section L read too fast": "sección L leída demasiado rápido",
+"Interview only this person.": "Entreviste solo a esta persona.",
+"If he or she is not at home, come back another day; do not choose someone else.": "Si no está en casa, vuelva otro día; no escoja a otra persona."
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};
@@ -2445,9 +2969,9 @@ const me=()=>IX.w[UI.who];
 const TABS={clinic:[["todo","To do"],["newref","New referral"],["patients","Patients"],["billing","Billing"],["reports","Reports"]],
   chw:[["today","Today"],["mine","My patients"],["time","Time log"],["map","Map"],["reports","My results"]],
   vol:[["vtoday","Today"],["vmine","My elders"],["map","Map"],["vresults","My results"],["forms","Paper forms"]],
-  coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["creports","Reports"],["forms","Paper forms"]],
-  enum:[["door","Doors"],["map","Map"],["cresults","My results"]],
-  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["workers","Workers"],["settings","Settings"]]};
+  coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["kpc","Survey"],["creports","Reports"],["forms","Paper forms"]],
+  enum:[["door","Doors",w=>w.cen],["kdo","Survey",w=>w.kpc],["map","Map",w=>w.cen],["cresults","My results",w=>w.cen]],
+  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["workers","Workers"],["settings","Settings"]]};
 const ROLE={admin:"Administrator",clinic:"Clinic",chw:"Health worker",coord:"Coordinator",vol:"Volunteer visitor",enum:"Enumerator"};
 const getPath=(o,path)=>{for(const k of path.split(".")){if(o==null)return undefined;o=o[k];}return o;};
 function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]={};o=o[k[i]];}o[k[k.length-1]]=v;}
@@ -2772,12 +3296,13 @@ function vSettings(){const f=(label,path,hint)=>'<div class="minrow"><div class=
     +'<div class="card"><h3>What a health worker costs (from the Project Calculator)</h3>'+f("Health worker salary and benefits per year, dollars","cost.salary","Fully loaded.")+f("Health worker mileage per year, dollars","cost.miles")+f("Supervision per health worker per year, dollars","cost.superv","The Project Calculator has no line for supervising health workers, so this starts at zero.")+f("Administrative overhead, %","cost.overhead","Insurance, accounting, space, phones, data system.")+f("Share of the allowed amount expected to be collected, %","collect","80 is Medicare's payment alone. Raise it if Medicaid or patients pay the coinsurance.")+"</div>"
     +'<div class="card"><h3>Communities</h3><p class="small muted">Ages apply to the census and to new enrollments; people already enrolled stay enrolled. Months are numbered 1 to 12; a window may run across the new year.</p>'+CFG.comm.map((m,i)=>"<h2>"+esc(m.n)+'</h2><div class="minrow"><div class="grow"><b>Host</b><div class="small muted">'+esc(m.hostN)+'</div></div><select data-cfgsel="comm.'+i+'.host">'+Object.entries(HOSTT).map(o=>'<option value="'+o[0]+'"'+(m.host===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select></div>"
       +f("Youngest age enrolled","comm."+i+".enroll","60 matches the Area Agencies on Aging. A demonstration may start at 65; a tribe may use its own definition of an elder, often 50 or 55.")+f("Youngest age listed in the census","comm."+i+".census")+f("Heating check: first month","comm."+i+".heat.0")+f("Heating check: last month","comm."+i+".heat.1")+f("Cooling check: first month","comm."+i+".cool.0")+f("Cooling check: last month","comm."+i+".cool.1")).join("")+"</div>"
+    +'<div class="card"><h3>Household survey</h3>'+f("Interviews wanted in each round","kpc.n","300 gives a margin of about 6 points either way for a figure near 50%.")+f("Expected share of drawn households that give an interview, %","kpc.resp","The number of households drawn is the interviews wanted divided by this share.")+"</div>"
     +'<div class="card"><h3>Diabetes risk test</h3>'+f("Score flagged for the clinic: at or above","dmLine","5 of 10 is the published line for high risk of prediabetes.")+"</div>"
     +'<div class="card"><h3>Blood pressure lines for the health worker (draft, for clinical review)</h3>'+f("Report to the clinic today: upper reading at or above","bp.report.0")+f("Report to the clinic today: lower reading at or above","bp.report.1")+f("Call the clinic now: upper reading at or above","bp.now.0")+f("Call the clinic now: lower reading at or above","bp.now.1")+"</div>"
     +'<div class="note">This is an example version. Every person and community is fictitious, nothing is saved, and nothing leaves this device. A version holding real patients would be subject to HIPAA and needs the clinic\'s compliance review first, and a tribe\'s data would be held under that tribe\'s own agreement.</div>';}
 
 /* ---------- frame ---------- */
-function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role];if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
+function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role].filter(t=>!t[2]||t[2](w));if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
   const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";
   $("#who").textContent=(w.role==="admin"?tr("Administrator",ul):tr(ROLE[w.role],ul)+": "+w.name)+" · "+tr("example data",ul);
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
@@ -2786,7 +3311,7 @@ function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY
   $("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
-  $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census)")+g("admin","Administrator");$("#role").value=UI.who;}
+  $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census and survey)")+g("admin","Administrator");$("#role").value=UI.who;}
 function reset(){UI.mode=null;UI.F=null;UI.all=false;UI.q="";}
 document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");if(ib){const x=ib.closest(".card").querySelector(".infotxt");x.hidden=!x.hidden;ib.setAttribute("aria-expanded",String(!x.hidden));return;}
   const t=e.target.closest("[data-tab],[data-pid],[data-act],[data-set],[data-tog]");if(!t||t.disabled)return;const d=t.dataset;
@@ -2819,9 +3344,10 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(d.sel&&UI.F){setPath(UI.F,d.sel,el.value);UI.keep=true;return render();}
   if(d.cfgsel){setPath(CFG,d.cfgsel,el.value);UI.keep=true;return render();}
   if(el.id==="role"){UI.who=el.value;UI.tab=null;reset();UI.ym=TODAY.slice(0,7);return render();}
+  if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();roleSel();render();
+build();hhBuild();censusBuild();kpcBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>

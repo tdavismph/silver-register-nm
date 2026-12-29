@@ -10,7 +10,7 @@ const {chromium}=require(process.env.PW||"playwright");const path=require("path"
         const T=document.querySelector("#app").innerText;if(/undefined|NaN|\[object/.test(T))out.push("bad text: "+T.match(/.{0,40}(undefined|NaN|\[object).{0,30}/)[0]);
         const NC=/Carolina|[Cc]hurch|ride ministry|\bCounty\b(?! Road)|Avery|Mitchell|Yancey|SHIIP|QuitlineNC|Homestead|828-|High Ridge|Appalach/,TT=document.querySelector("#app").textContent;if(NC.test(TT))out.push("North Carolina wording: "+TT.match(new RegExp(".{0,30}("+NC.source+").{0,20}"))[0]);return out;});
       for(const x of r)fail(w+" "+where+": "+x);};
-    for(const who of ["pa1","chw1","chw2","chw3","co1","v1","v13","v25","en1","adm"]){await pg.selectOption("#role",who);const tabs=await pg.$$eval("#nav button",a=>a.map(x=>x.dataset.tab));
+    for(const who of ["pa1","chw1","chw2","chw3","co1","v1","v13","v25","en1","en3","adm"]){await pg.selectOption("#role",who);const tabs=await pg.$$eval("#nav button",a=>a.map(x=>x.dataset.tab));
       for(const t of tabs){await pg.click('#nav [data-tab="'+t+'"]');await check(who+"/"+t);
         const link=await pg.$("#app [data-pid]");if(link){await link.click();await check(who+"/"+t+"/person");const all=await pg.$('#app [data-act="all"]');if(all){await all.click();await check(who+"/"+t+"/person/all");}await pg.click('[data-act="back"]');}}}
     // map: dots, selection card, zoom, Care Group filter
@@ -153,8 +153,24 @@ const {chromium}=require(process.env.PW||"playwright");const path=require("path"
       const held=days.reduce((a,d)=>a+D[d].raw-D[d].u,0);S.t=S.t.filter(r=>!String(r.id).startsWith("tt"));for(const k in MCU)delete MCU[k];return worst===16&&held>0?"ok":"worst "+worst+", held "+held;});
     if(cap!=="ok")fail(w+" Medicaid 30-day cap: "+cap);
     await pg.click('[data-tab="billing"]');if(!/Medicaid units/.test(await pg.textContent("#app")))fail(w+" billing screen lacks Medicaid");await check("billing/medicaid");
+    // household survey: an interview with a high reading and a call asked for; a household not at home; the paper questionnaire; results, quality check and calls
+    await pg.selectOption("#role","en1");await pg.click('[data-tab="kdo"]');await check("kdo");const k0=await pg.evaluate(()=>[S.ks.filter(s=>s.st==="done").length,S.kcall.length]);
+    await pg.click('.card:has-text("To do next") [data-act="kopen"]');await pg.click('[data-act="ksave"]');if(!await pg.$('.note.warn'))fail(w+" survey saved with no outcome");
+    await pg.click('[data-set="out"][data-v="ok"]');await pg.click('[data-act="ksave"]');await check("kint/missing");if(await pg.$$eval(".q.miss",a=>a.length)<40)fail(w+" survey: missing answers not marked");
+    await pg.evaluate(()=>{const F=UI.F;for(let i=0;i<6;i++)for(const Q of KQ)if(kAsk(Q,F.a)&&F.a[Q[0]]==null)F.a[Q[0]]=Q[3]==="num"?"3":Q[3][0][0];render();});
+    await pg.click('[data-set="bp"][data-v="y"]');await pg.fill('[data-n="s1"]',"186");await pg.fill('[data-n="d1"]',"112");await pg.fill('[data-n="s2"]',"184");await pg.fill('[data-n="d2"]',"110");
+    await pg.click('[data-act="ksave"]');if(!await pg.$('.q.miss [data-set="call"]'))fail(w+" survey: call question not required");await pg.click('[data-set="call"][data-v="y"]');await check("kint/filled");await pg.click('[data-act="ksave"]');
+    const k1=await pg.evaluate(()=>{const s=S.ks.filter(s=>s.st==="done").pop(),x=S.ks.find(z=>z.k&&z.k.d===TODAY&&z.by==="en1");return[S.ks.filter(s=>s.st==="done").length,S.kcall.length,!!(x&&x.k.sec&&x.k.t),document.querySelector(".note").innerText];});
+    if(k1[0]!==k0[0]+1||k1[1]!==k0[1]+1||!k1[2]||!/CALL THE COORDINATOR NOW/.test(k1[3]))fail(w+" survey save "+JSON.stringify([k0,k1]));else if(w===390)console.log("survey ->",k1[3].replace(/\n/g," | ").slice(0,160));
+    await pg.click('.card:has-text("To do next") [data-act="kopen"]');await pg.click('[data-set="out"][data-v="nh"]');await pg.click('[data-act="ksave"]');if(!/call-back list/.test(await pg.textContent(".note")))fail(w+" survey not-at-home");
+    await pg.click('[data-act="kform"]');await check("kform");if(!/L4/.test(await pg.textContent("#app")))fail(w+" questionnaire incomplete");await pg.click('[data-act="flang"][data-v="both"]');await check("kform/both");
+    if(!/Preguntar si/.test(await pg.textContent("#app")))fail(w+" bilingual questionnaire lacks Spanish");await pg.click('[data-act="flang"][data-v="en"]');await pg.click('[data-act="back"]');
+    await pg.selectOption("#role","adm");await pg.click('[data-tab="kpc"]');const at=await pg.textContent("#app");if(!/Quality check by enumerator/.test(at)||!/Against the register/.test(at))fail(w+" survey results incomplete");
+    await pg.click('[data-act="kvis"]');await check("kpc/vis");if(!/Round 1: visited/.test(await pg.textContent("#app")))fail(w+" survey split by visits missing");await pg.selectOption("#kcg","3");await check("kpc/cg3");
+    await pg.click('[data-act="kview"]');await check("kview");if(!/seconds/.test(await pg.textContent("#app")))fail(w+" interview view");await pg.click('[data-act="back"]');await pg.click('[data-act="kvis"]');
+    await pg.selectOption("#role","co1");await pg.click('[data-tab="kpc"]');await pg.selectOption("#kcg","0");if(/Quality check/.test(await pg.textContent("#app")))fail(w+" coordinator sees the quality check");await pg.click('[data-act="kcalled"]');if(!await pg.$('.chip.good:has-text("Called")'))fail(w+" call not recorded");await check("kpc/coord");
     if(w===820)await pg.screenshot({path:"/tmp/s820.png"});if(process.env.COLLECT){await pg.evaluate(()=>{const seen=new Set(),walk=v=>{if(v==null||seen.has(v))return;if(typeof v==="string"){if(/[A-Za-z]{2}/.test(v)&&!/^[a-z0-9_.\-]+$/.test(v)&&!/[<>]/.test(v))window.__COLLECTADD(v);return;}if(typeof v==="object"){seen.add(v);for(const x of Object.values(v))walk(x);}};
-  for(const n of ["COND","QS","OBS","TRIG","BAR","CORE","BLOCK","ROUTE","PATHS","SIGN","VT","KINDS","NONPT","ITEMS","APPS","ENDS","FLAGS","HOSTT","CHK","FLAGTXT","CHWACT","VMSG","DMACT","CACT","VITEMS","MODULES","TABS","ROLE","INFO","COVCHIP","ROUTECHIP","COUT","CST","LANGN"]){try{walk(eval(n));}catch(e){}}try{walk(CCLIN());}catch(e){}});}
+  for(const n of ["COND","QS","OBS","TRIG","BAR","CORE","BLOCK","ROUTE","PATHS","SIGN","VT","KINDS","NONPT","ITEMS","APPS","ENDS","FLAGS","HOSTT","CHK","FLAGTXT","CHWACT","VMSG","DMACT","CACT","VITEMS","MODULES","TABS","ROLE","INFO","COVCHIP","ROUTECHIP","COUT","CST","LANGN","KQ","KSEC","KSECNOTE","KOUT","KST","KIND","KLEAD","KDEC","KYN","KYNS","KAL","KTF"]){try{walk(eval(n));}catch(e){}}try{walk(CCLIN());}catch(e){}});}
     if(process.env.COLLECT)require("fs").appendFileSync(process.env.COLLECT,(await pg.evaluate(()=>[...window.__COLLECT].join("\n")))+"\n");
     await pg.close();}
   // the North Carolina register shares the web address, so the offline worker must leave its stored copies alone

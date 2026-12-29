@@ -4,9 +4,9 @@ const me=()=>IX.w[UI.who];
 const TABS={clinic:[["todo","To do"],["newref","New referral"],["patients","Patients"],["billing","Billing"],["reports","Reports"]],
   chw:[["today","Today"],["mine","My patients"],["time","Time log"],["map","Map"],["reports","My results"]],
   vol:[["vtoday","Today"],["vmine","My elders"],["map","Map"],["vresults","My results"],["forms","Paper forms"]],
-  coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["creports","Reports"],["forms","Paper forms"]],
-  enum:[["door","Doors"],["map","Map"],["cresults","My results"]],
-  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["workers","Workers"],["settings","Settings"]]};
+  coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["kpc","Survey"],["creports","Reports"],["forms","Paper forms"]],
+  enum:[["door","Doors",w=>w.cen],["kdo","Survey",w=>w.kpc],["map","Map",w=>w.cen],["cresults","My results",w=>w.cen]],
+  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["workers","Workers"],["settings","Settings"]]};
 const ROLE={admin:"Administrator",clinic:"Clinic",chw:"Health worker",coord:"Coordinator",vol:"Volunteer visitor",enum:"Enumerator"};
 const getPath=(o,path)=>{for(const k of path.split(".")){if(o==null)return undefined;o=o[k];}return o;};
 function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]={};o=o[k[i]];}o[k[k.length-1]]=v;}
@@ -331,12 +331,13 @@ function vSettings(){const f=(label,path,hint)=>'<div class="minrow"><div class=
     +'<div class="card"><h3>What a health worker costs (from the Project Calculator)</h3>'+f("Health worker salary and benefits per year, dollars","cost.salary","Fully loaded.")+f("Health worker mileage per year, dollars","cost.miles")+f("Supervision per health worker per year, dollars","cost.superv","The Project Calculator has no line for supervising health workers, so this starts at zero.")+f("Administrative overhead, %","cost.overhead","Insurance, accounting, space, phones, data system.")+f("Share of the allowed amount expected to be collected, %","collect","80 is Medicare's payment alone. Raise it if Medicaid or patients pay the coinsurance.")+"</div>"
     +'<div class="card"><h3>Communities</h3><p class="small muted">Ages apply to the census and to new enrollments; people already enrolled stay enrolled. Months are numbered 1 to 12; a window may run across the new year.</p>'+CFG.comm.map((m,i)=>"<h2>"+esc(m.n)+'</h2><div class="minrow"><div class="grow"><b>Host</b><div class="small muted">'+esc(m.hostN)+'</div></div><select data-cfgsel="comm.'+i+'.host">'+Object.entries(HOSTT).map(o=>'<option value="'+o[0]+'"'+(m.host===o[0]?" selected":"")+">"+o[1]+"</option>").join("")+"</select></div>"
       +f("Youngest age enrolled","comm."+i+".enroll","60 matches the Area Agencies on Aging. A demonstration may start at 65; a tribe may use its own definition of an elder, often 50 or 55.")+f("Youngest age listed in the census","comm."+i+".census")+f("Heating check: first month","comm."+i+".heat.0")+f("Heating check: last month","comm."+i+".heat.1")+f("Cooling check: first month","comm."+i+".cool.0")+f("Cooling check: last month","comm."+i+".cool.1")).join("")+"</div>"
+    +'<div class="card"><h3>Household survey</h3>'+f("Interviews wanted in each round","kpc.n","300 gives a margin of about 6 points either way for a figure near 50%.")+f("Expected share of drawn households that give an interview, %","kpc.resp","The number of households drawn is the interviews wanted divided by this share.")+"</div>"
     +'<div class="card"><h3>Diabetes risk test</h3>'+f("Score flagged for the clinic: at or above","dmLine","5 of 10 is the published line for high risk of prediabetes.")+"</div>"
     +'<div class="card"><h3>Blood pressure lines for the health worker (draft, for clinical review)</h3>'+f("Report to the clinic today: upper reading at or above","bp.report.0")+f("Report to the clinic today: lower reading at or above","bp.report.1")+f("Call the clinic now: upper reading at or above","bp.now.0")+f("Call the clinic now: lower reading at or above","bp.now.1")+"</div>"
     +'<div class="note">This is an example version. Every person and community is fictitious, nothing is saved, and nothing leaves this device. A version holding real patients would be subject to HIPAA and needs the clinic\'s compliance review first, and a tribe\'s data would be held under that tribe\'s own agreement.</div>';}
 
 /* ---------- frame ---------- */
-function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role];if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
+function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY,tabs=TABS[w.role].filter(t=>!t[2]||t[2](w));if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
   const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";
   $("#who").textContent=(w.role==="admin"?tr("Administrator",ul):tr(ROLE[w.role],ul)+": "+w.name)+" · "+tr("example data",ul);
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
@@ -345,7 +346,7 @@ function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY
   $("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
-  $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census)")+g("admin","Administrator");$("#role").value=UI.who;}
+  $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census and survey)")+g("admin","Administrator");$("#role").value=UI.who;}
 function reset(){UI.mode=null;UI.F=null;UI.all=false;UI.q="";}
 document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");if(ib){const x=ib.closest(".card").querySelector(".infotxt");x.hidden=!x.hidden;ib.setAttribute("aria-expanded",String(!x.hidden));return;}
   const t=e.target.closest("[data-tab],[data-pid],[data-act],[data-set],[data-tog]");if(!t||t.disabled)return;const d=t.dataset;
@@ -378,7 +379,8 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(d.sel&&UI.F){setPath(UI.F,d.sel,el.value);UI.keep=true;return render();}
   if(d.cfgsel){setPath(CFG,d.cfgsel,el.value);UI.keep=true;return render();}
   if(el.id==="role"){UI.who=el.value;UI.tab=null;reset();UI.ym=TODAY.slice(0,7);return render();}
+  if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();roleSel();render();
+build();hhBuild();censusBuild();kpcBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}

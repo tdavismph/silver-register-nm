@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.3. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.4. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -40,13 +40,27 @@ The referral checklist decides who pays for health worker time. A patient with M
 
 The app counts Medicaid units by day of service and applies the 30-day limit; units above it are shown as needing prior authorization. The billing screen, the export for the billing office and the reports show both payers. Three figures in Settings are not confirmed: the rate ($30 a unit, from the $60 an hour that the Health Care Authority presented to the legislature in July 2024), whether a part of 30 minutes on a day can make a unit (the app assumes not), and the Z-codes from Appendix A of the supplement that each claim needs as a diagnosis.
 
+## Household survey (KPC)
+
+A knowledge, practice and coverage survey, separate from the visits, measures the program among everyone at or above each community's census age, not only those enrolled. Enumerators interview one person in each sampled household, chosen at random by the tablet; they may not substitute another person or household. The questionnaire takes about 20 minutes and is built around what the volunteers check and promote: heating, cooling and alarms; home safety and falls; vaccines; eyes and ears; help and services, including whether a SILVER volunteer has visited; nine true-or-false statements; food (Hunger Vital Sign); medicines; mood (PHQ-2); activity; tobacco; and blood pressure, with two readings. Mood, activity, tobacco and blood pressure come last, in case people feel judged.
+
+Yes is the safe answer except in four places: a fall in the past 12 months (Yes is the event, as in the every-visit question), the published hearing question, and two neutral filters (a daily prescribed medicine; ever told of high blood pressure). The statements are answered True, False or Don't know, and five of the nine are false, so that agreeing with everything does not score well. Tobacco used in ceremonies or prayer is not counted.
+
+- **Sample.** Each round draws 341 households, in proportion to each community's census list, so that about 300 give an interview if 88% do (both figures are in Settings). With 300 interviews, a figure near 50% has a margin of about 6 points either way.
+- **Results (administrator and coordinator).** About 40 indicators by round, each with its 95% confidence interval (Wilson method), for all three communities or one; the nine statements; and a check of the survey's coverage figure against the register. Round 1 can be split by whether a volunteer has visited; the screen notes that the two groups differ in other ways, so a difference is not proof of effect.
+- **Quality check and interviews (administrator only).** Interview length by enumerator and flags for interviews under 12 minutes, sections read too fast, the same answer to every statement, identical readings, or overlapping times. Each interview can be opened.
+- **Safety.** A reading of 180 or more on top, or 120 or more underneath, tells the enumerator to call the coordinator at once; no working heat in the heating season, the same day. A mood score of 3 or more means leaving the program card with the 988 number. When the answers show something the program could help with, the person is asked whether the coordinator may call; only people who say yes are passed on, with the reasons.
+- **Independence.** Volunteers, health workers and the clinic never see survey records. The coordinator sees the results and the calls asked for, not the interviews.
+- **Paper.** The questionnaire prints in English, Spanish, or both, with every skip rule written out.
+- **Example data.** A fictitious census list of 990 households, a complete baseline before the program began, and round 1 in progress. One enumerator has a few rushed baseline interviews so that the quality check has something to show.
+
 ## Not yet in this build
 
-In the order proposed: the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
+In the order proposed: data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
 
 ## Files
 
-- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js` and `src/ui.js` (screens).
+- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
 - `sw.js` keeps the app available offline. Change `VERSION` on every build. The North Carolina register is on the same web address, so this worker touches only stored copies whose names start with `silver-register-nm-`.
 - `tools/mapprep.js` makes `src/mapdata.js` from the US Census Bureau state outline (us-atlas) and Natural Earth roads.
 - `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`).

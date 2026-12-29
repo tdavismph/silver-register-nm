@@ -3,7 +3,7 @@
 // The North Carolina register is on the same web address (tdavismph.github.io), so this worker
 // touches only stored copies whose names start with PREFIX, and never the North Carolina ones.
 const PREFIX = "silver-register-nm-";
-const VERSION = PREFIX + "0.3";
+const VERSION = PREFIX + "0.4";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
