@@ -1,6 +1,6 @@
 /* Spanish translations, keyed by the English text on screen. {0}, {1}... stand for names, numbers and dates.
    Draft translation, pending review by native speakers from New Mexico. Published instruments use their official Spanish:
-   PHQ-2 (Pfizer, US Spanish), the Hunger Vital Sign statements (Children's HealthWatch Spanish; the answer options are a draft),
+   PHQ-2 (Pfizer, US Spanish), the Hunger Vital Sign statements (Spanish as printed in the FRAC food insecurity screening algorithm; confirm with Children's HealthWatch; the answer options are a draft),
    and the CDC/ADA Prediabetes Risk Test (Prueba de riesgo de prediabetes). */
 const ES={
 "${0} collected of ${1} cost.": "${0} cobrados de ${1} de costo.",
