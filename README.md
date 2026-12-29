@@ -1,0 +1,42 @@
+# SILVER Register: New Mexico
+
+A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
+
+**Build NM 0.1. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+
+A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
+
+## The example communities
+
+| Care Group | Community | Kind | Host | Enrolls from age |
+| --- | --- | --- | --- | --- |
+| 1 | Río Encino | Northern rural: high-elevation villages | Río Encino parish | 60 |
+| 2 | Mesa Llano | Frontier: eastern plains, long distances | Mesa Llano Senior Center | 60 |
+| 3 | Tribal Community A | Tribal: a placeholder for no real tribe, place or language | Community A chapter house | 55 |
+
+Each community has its own health worker: a promotora, a certified community health worker (CHW) and a Community Health Representative (CHR). The census example lists households in a further part of Mesa Llano. On the map, the three communities sit in broad regions of the state outline, with the interstate highways; no county, town or tribal land is marked, and there are no links to a maps app because the positions are invented.
+
+## What differs from the North Carolina register
+
+- **Host field.** Volunteers are recruited by a host the community chooses: a senior center, a parish or congregation, a chapter house, or a community center.
+- **Age settings.** The youngest age enrolled and the youngest age listed in the census are set for each community (60 by default). A demonstration may start at 65; a tribe may use its own definition of an elder.
+- **Seasonal checks by community.** The heating and cooling windows are set for each community.
+- **Diabetes risk test.** The CDC and ADA Prediabetes Risk Test, at enrollment and then once a year, skipped for anyone told they have diabetes. Age and sex come from the register; height and weight are scored against the published chart. A score of 5 or more goes to the clinic's list ("offer an A1c test"), not as an urgent flag. Because every adult aged 60 or older starts with 3 points, most elders will reach 5.
+- **Routing during an episode.** Repeated high blood pressure and a positive mood screen go to the health worker visiting the elder, copied to the coordinator. Otherwise they go to the coordinator as before. Same-day rules are unchanged.
+- **Paper forms.** A printable page for every check, made from the same question text. The coordinator enters returned forms, and the app decides what is flagged.
+- **Transportation.** Volunteers help arrange transport and may accompany an elder. They drive only where the host runs a volunteer driver program with driver screening and its own liability coverage.
+- **New Mexico programs.** SHIP counseling through the Aging and Disability Resource Center (1-800-432-2080), the state quitline (1-800-QUIT-NOW; Spanish 1-855-DEJELO-YA), LIHEAP through the Health Care Authority, weatherization through Housing New Mexico, the property valuation limit for older homeowners, and Medicaid medical transportation.
+- **Worker titles.** Each health worker's title appears with the name; shared text says "health worker".
+
+## Not yet in this build
+
+In the order proposed: a full Spanish version; a Medicaid CHW and CHR billing line beside the Medicare codes G0019 and G0022 (until then, a full-benefit Medicaid member without Medicare is routed to the volunteer tier); the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
+
+## Files
+
+- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js` and `src/ui.js` (screens).
+- `sw.js` keeps the app available offline. Change `VERSION` on every build. The North Carolina register is on the same web address, so this worker touches only stored copies whose names start with `silver-register-nm-`.
+- `tools/mapprep.js` makes `src/mapdata.js` from the US Census Bureau state outline (us-atlas) and Natural Earth roads.
+- `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`).
+
+The example data come from a seeded random-number generator, so every visitor sees the same fictitious program in its eighth month. The billing figures are generated and are not results.
