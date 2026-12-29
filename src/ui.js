@@ -53,7 +53,7 @@ const ROUTECHIP={chw:["Health worker episode","info"],both:["Health worker episo
 const bStat=b=>b.res?chip("Resolved "+fmtD(b.res),"good"):b.status==="review"?chip("Waiting for the practitioner's review","warn"):b.status==="declined"?chip("Not added to the plan","bad"):b.src==="chw"?chip("Added to the plan "+fmtD(b.rev),"info"):chip("In the plan","info");
 const linkTxt=(b)=>b.links.join(", ");
 const ymSel=()=>'<select id="ym" aria-label="Month">'+months().reverse().map(m=>'<option value="'+m+'"'+(m===UI.ym?" selected":"")+">"+fmtYM(m)+(m===TODAY.slice(0,7)?" (in progress)":"")+"</option>").join("")+"</select>";
-const noteHtml=()=>{if(!UI.note)return"";const n=UI.note;UI.note=null;return '<div class="note '+(n[1]||"")+'">'+esc(n[0]).split("\n").join("<br>")+"</div>";};
+const noteHtml=()=>{if(!UI.note)return"";const n=UI.note;UI.note=null;UI.lastNote=n;return '<div class="note '+(n[1]||"")+'">'+esc(n[0]).split("\n").join("<br>")+"</div>";};
 
 const placesOpen=()=>sum(S.w.filter(w=>w.role==="chw").map(w=>Math.max(0,CFG.caseMax-openOf(w.id).length)));
 /* Average number of patients in an episode per health worker across the days of a month. */
@@ -354,7 +354,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(d.tog){let arr=getPath(UI.F,d.tog);if(!Array.isArray(arr)){arr=[];setPath(UI.F,d.tog,arr);}const i=arr.indexOf(d.v);if(i>=0)arr.splice(i,1);else arr.push(d.v);UI.keep=true;return render();}
   if(d.tab){reset();UI.tab=d.tab;return render();}
   if(d.pid){UI.back={tab:UI.tab};UI.pid=d.pid;UI.F=null;UI.all=false;UI.mode=["vol","coord"].includes(me().role)?"elder":"person";return render();}
-  const A=d.act,SC=syncBefore(A);if(SC)queueMicrotask(()=>syncAfter(SC));
+  const A=d.act,SC=syncBefore(A);if(SC){UI.lastNote=null;queueMicrotask(()=>syncAfter(SC));}
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
   if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}

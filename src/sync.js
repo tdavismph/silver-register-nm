@@ -14,10 +14,11 @@ function syncBuild(){const R=rng(8821);for(const w of S.w){if(!["vol","chw","enu
 function syncSubj(F){if(!F)return"";if(F.pid&&IX.p[F.pid])return IX.p[F.pid].name;if(F.t==="kpc"){const s=S.ks.find(x=>x.id===F.id);return s?IX.kh(s.h).no:"";}
   if(F.id){const c=S.cen.find(x=>x.id===F.id);if(c)return c.no;}return"";}
 function syncBefore(A){return SYNCK[A]?{A,F0:UI.F,who:UI.who,n:Object.fromEntries(PEND.map(k=>[k,S[k].length])),subj:syncSubj(UI.F)}:null;}
-function syncAfter(c){if(!c)return;if((c.F0&&UI.F===c.F0)||(UI.note&&UI.note[1]==="warn"))return;   // the save did not go through
+function syncAfter(c){if(!c)return;if(!UI.note&&UI.lastNote)UI.note=UI.lastNote;const shown=!!UI.lastNote;   // the note this save produced, already drawn once
+  if((c.F0&&UI.F===c.F0)||(UI.note&&UI.note[1]==="warn")){if(shown)UI.note=null;return;}   // the save did not go through
   const o={id:uid("o"),k:SYNCK[c.A],who:c.who,at:Date.now(),subj:c.subj,st:"wait"};S.out.push(o);
   for(const k of PEND)for(const x of S[k].slice(c.n[k])){x.pend=o.id;x.pendBy=c.who;}
-  if(syncOn(c.who))return syncUp(c.who);
+  if(syncOn(c.who)){if(shown)UI.note=null;return syncUp(c.who);}
   const n=S.out.filter(x=>x.who===c.who&&x.st==="wait").length,urgent=UI.note&&/CALL /.test(UI.note[0]);
   UI.note=[(UI.note?UI.note[0]+"\n":"")+"No connection: saved on this tablet ("+n+" waiting). It will be uploaded when there is a connection; until then no one else can see it."+(urgent?"\nPhone now: the urgent flag cannot reach anyone until this tablet is back online.":""),UI.note&&UI.note[1]||(urgent?"bad":"warn")];
   UI.keep=true;render();}

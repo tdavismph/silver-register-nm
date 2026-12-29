@@ -188,7 +188,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.5";
+const BUILD="NM 0.5.1";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -1219,10 +1219,11 @@ function syncBuild(){const R=rng(8821);for(const w of S.w){if(!["vol","chw","enu
 function syncSubj(F){if(!F)return"";if(F.pid&&IX.p[F.pid])return IX.p[F.pid].name;if(F.t==="kpc"){const s=S.ks.find(x=>x.id===F.id);return s?IX.kh(s.h).no:"";}
   if(F.id){const c=S.cen.find(x=>x.id===F.id);if(c)return c.no;}return"";}
 function syncBefore(A){return SYNCK[A]?{A,F0:UI.F,who:UI.who,n:Object.fromEntries(PEND.map(k=>[k,S[k].length])),subj:syncSubj(UI.F)}:null;}
-function syncAfter(c){if(!c)return;if((c.F0&&UI.F===c.F0)||(UI.note&&UI.note[1]==="warn"))return;   // the save did not go through
+function syncAfter(c){if(!c)return;if(!UI.note&&UI.lastNote)UI.note=UI.lastNote;const shown=!!UI.lastNote;   // the note this save produced, already drawn once
+  if((c.F0&&UI.F===c.F0)||(UI.note&&UI.note[1]==="warn")){if(shown)UI.note=null;return;}   // the save did not go through
   const o={id:uid("o"),k:SYNCK[c.A],who:c.who,at:Date.now(),subj:c.subj,st:"wait"};S.out.push(o);
   for(const k of PEND)for(const x of S[k].slice(c.n[k])){x.pend=o.id;x.pendBy=c.who;}
-  if(syncOn(c.who))return syncUp(c.who);
+  if(syncOn(c.who)){if(shown)UI.note=null;return syncUp(c.who);}
   const n=S.out.filter(x=>x.who===c.who&&x.st==="wait").length,urgent=UI.note&&/CALL /.test(UI.note[0]);
   UI.note=[(UI.note?UI.note[0]+"\n":"")+"No connection: saved on this tablet ("+n+" waiting). It will be uploaded when there is a connection; until then no one else can see it."+(urgent?"\nPhone now: the urgent flag cannot reach anyone until this tablet is back online.":""),UI.note&&UI.note[1]||(urgent?"bad":"warn")];
   UI.keep=true;render();}
@@ -3111,7 +3112,7 @@ const ROUTECHIP={chw:["Health worker episode","info"],both:["Health worker episo
 const bStat=b=>b.res?chip("Resolved "+fmtD(b.res),"good"):b.status==="review"?chip("Waiting for the practitioner's review","warn"):b.status==="declined"?chip("Not added to the plan","bad"):b.src==="chw"?chip("Added to the plan "+fmtD(b.rev),"info"):chip("In the plan","info");
 const linkTxt=(b)=>b.links.join(", ");
 const ymSel=()=>'<select id="ym" aria-label="Month">'+months().reverse().map(m=>'<option value="'+m+'"'+(m===UI.ym?" selected":"")+">"+fmtYM(m)+(m===TODAY.slice(0,7)?" (in progress)":"")+"</option>").join("")+"</select>";
-const noteHtml=()=>{if(!UI.note)return"";const n=UI.note;UI.note=null;return '<div class="note '+(n[1]||"")+'">'+esc(n[0]).split("\n").join("<br>")+"</div>";};
+const noteHtml=()=>{if(!UI.note)return"";const n=UI.note;UI.note=null;UI.lastNote=n;return '<div class="note '+(n[1]||"")+'">'+esc(n[0]).split("\n").join("<br>")+"</div>";};
 
 const placesOpen=()=>sum(S.w.filter(w=>w.role==="chw").map(w=>Math.max(0,CFG.caseMax-openOf(w.id).length)));
 /* Average number of patients in an episode per health worker across the days of a month. */
@@ -3412,7 +3413,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(d.tog){let arr=getPath(UI.F,d.tog);if(!Array.isArray(arr)){arr=[];setPath(UI.F,d.tog,arr);}const i=arr.indexOf(d.v);if(i>=0)arr.splice(i,1);else arr.push(d.v);UI.keep=true;return render();}
   if(d.tab){reset();UI.tab=d.tab;return render();}
   if(d.pid){UI.back={tab:UI.tab};UI.pid=d.pid;UI.F=null;UI.all=false;UI.mode=["vol","coord"].includes(me().role)?"elder":"person";return render();}
-  const A=d.act,SC=syncBefore(A);if(SC)queueMicrotask(()=>syncAfter(SC));
+  const A=d.act,SC=syncBefore(A);if(SC){UI.lastNote=null;queueMicrotask(()=>syncAfter(SC));}
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
   if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}

@@ -173,7 +173,7 @@ const {chromium}=require(process.env.PW||"playwright");const path=require("path"
     await pg.selectOption("#role","en1");await pg.click("#net");await check("sync");await pg.click('[data-act="synctog"]');if(!/No connection/.test(await pg.textContent("#net")))fail(w+" offline chip");
     await pg.click('[data-act="back"]');await pg.click('[data-tab="kdo"]');await pg.click('[data-act="kopen"]');
     const sname=await pg.evaluate(()=>{const F=UI.F;F.out="ok";for(let i=0;i<6;i++)for(const Q of KQ)if(kAsk(Q,F.a)&&F.a[Q[0]]==null)F.a[Q[0]]=Q[3]==="num"?"3":Q[3][0][0];Object.assign(F,{bp:"y",s1:"122",d1:"78",s2:"120",d2:"76",call:"y"});render();return kResp(S.ks.find(s=>s.id===F.id)).name;});
-    await pg.click('[data-act="ksave"]');await pg.waitForTimeout(50);if(!/No connection: saved on this tablet/.test(await pg.textContent(".note")))fail(w+" offline save note");
+    await pg.click('[data-act="ksave"]');await pg.waitForTimeout(50);{const nt=await pg.textContent(".note");if(!/No connection: saved on this tablet/.test(nt)||!/saved: interview with/.test(nt))fail(w+" offline save note "+nt.slice(0,80));}
     await pg.selectOption("#role","co1");await pg.click('[data-tab="kpc"]');await pg.selectOption("#kcg","0");if((await pg.textContent("#app")).includes(sname))fail(w+" offline record visible to the coordinator");
     await pg.click("#net");await check("sync/coord");if(!/Last upload from each tablet/.test(await pg.textContent("#app")))fail(w+" tablet list missing");
     await pg.selectOption("#role","en1");await pg.click("#net");await pg.click('[data-act="synctog"]');if(!/1 record uploaded/.test(await pg.textContent(".note")))fail(w+" upload note");
