@@ -21,11 +21,12 @@ cat <<'H'
 <body>
 <div class="bar"><div class="wrap">
   <div class="brand">SILVER Register: New Mexico<small id="who"></small></div>
+  <button id="lang" class="langb" data-act="lang" aria-label="Language"></button>
   <select id="role" aria-label="User"></select>
 </div><div class="wrap"><nav id="nav"></nav></div></div>
 <main class="wrap" id="app"></main>
 <script>
 H
-cat src/data.js src/mapdata.js src/vol.js src/map.js src/census.js src/ui.js
+cat src/data.js src/mapdata.js src/vol.js src/map.js src/census.js src/i18n.js src/es.js src/ui.js
 printf '</script>\n</body>\n</html>\n'
 } > index.html

@@ -24,7 +24,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.1";
+const BUILD="NM 0.2";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -33,9 +33,9 @@ const CFG={
   // enroll: youngest age enrolled; census: youngest age listed at the door. heat and cool: first and last month of the window for each seasonal check.
   comm:[
    {n:"Río Encino",kind:"Northern rural",desc:"high-elevation villages",host:"parish",hostN:"Río Encino parish",hostS:"the parish",enroll:60,census:60,heat:[9,12],cool:[6,7],c:[36.62,-106.25],sp:.022,
-    places:[{n:"Upper Río Encino",c:[36.64,-106.28]},{n:"Lower Río Encino",c:[36.59,-106.21]}]},
+    places:[{n:"Río Encino de Arriba",c:[36.64,-106.28]},{n:"Río Encino de Abajo",c:[36.59,-106.21]}]},
    {n:"Mesa Llano",kind:"Frontier",desc:"eastern plains, with long distances between homes",host:"senior",hostN:"Mesa Llano Senior Center",hostS:"the senior center",enroll:60,census:60,heat:[10,12],cool:[5,8],c:[34.85,-103.85],sp:.055,
-    places:[{n:"Mesa Llano town and nearby",c:[34.86,-103.86]},{n:"Mesa Llano south ranches",c:[34.74,-103.80]}]},
+    places:[{n:"Mesa Llano Centro",c:[34.86,-103.86]},{n:"Mesa Llano Sur",c:[34.74,-103.80]}]},
    {n:"Tribal Community A",kind:"Tribal",desc:"a placeholder that stands for no real tribe, place or language",host:"chapter",hostN:"Community A chapter house",hostS:"the chapter house",enroll:55,census:55,heat:[10,12],cool:[5,7],c:[34.15,-108.35],sp:.03,
     places:[{n:"Community A, north",c:[34.18,-108.37]},{n:"Community A, south",c:[34.11,-108.32]}]}],
   dmLine:5,                          // CDC/ADA Prediabetes Risk Test: a score at or above this is flagged for the clinic
@@ -265,5 +265,9 @@ function build(){
   const older=S.a.filter(a=>a.kind===KINDS[0]&&diff(TODAY,a.d)>40)[7];if(older){older.safety="y";older.safeNote="Space heater running beside an oxygen line. Moved it and called the supervisor.";older.safeAck=addD(older.d,0);older.safeBy="pa1";}
   // Monthly volunteer visits, the flags they pass up, handyman jobs and Care Group meetings (see vol.js)
   simVisits(R,N,pick,ch,ri);
+  // Preferred language of each household, from its own random series so that no other example figure changes.
+  // The shares are invented for the example: more Spanish in the northern villages, little in Tribal Community A.
+  const LR=rng(3331),HL={};for(const p of S.p){if(!(p.hh in HL))HL[p.hh]=LR()<([.55,.35,.05][p.cg-1]||0)?"es":"en";p.lang=HL[p.hh];}
+  for(const w of S.w)w.lang="en";
   index();
 }

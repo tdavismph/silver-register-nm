@@ -1,6 +1,6 @@
 /* ---------- census: listing households with an older adult, door by door ---------- */
 /* The census area and everyone in it are fictitious and use their own random series. The youngest age listed is the community's census setting. */
-const CEN={area:"Mesa Llano, north ranches",cg:2,code:"ML",tries:3,c:[34.98,-103.80],sp:.045,get minAge(){return +COMM(this.cg).census;}};
+const CEN={area:"Mesa Llano Norte",cg:2,code:"ML",tries:3,c:[34.98,-103.80],sp:.045,get minAge(){return +COMM(this.cg).census;}};
 const COUT={ans:"Someone answered",nh:"No one home",vac:"Vacant or not a home",nf:"Could not find it",ref:"Did not want to take part"};
 const CST={todo:["To do","warn"],cb:["Call back","bad"],done:["Finished","good"],vac:["Vacant or not a home",""],ref:["Did not want to take part",""],nf:["Could not find it",""],nc:["No contact after "+CEN.tries+" visits",""]};
 const CCLIN=()=>[["here",CFG.practice||"This clinic"],["other","Another clinic or doctor"],["none","None"]];
@@ -17,7 +17,7 @@ function censusBuild(){const R=rng(5519),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pk=
   // the two enumerators have worked through the first part of the list over the last twelve days
   const fin=(c,d,by)=>{const n=ch(.45)?0:ch(.6)?1:2;c.st="done";c.n55=n;c.people=ppl(n);c.gps={lat:+(c.lat+g()*.0002).toFixed(5),lon:+(c.lon+g()*.0002).toFixed(5),acc:ri(4,22),d};
     c.where=pk(["Stucco house","Frame ranch house","Single-wide mobile home","Double-wide mobile home","Adobe house"])+", "+pk(["pitched metal roof","flat roof","green metal roof"])+", "+pk(["past the water tank on the left","after the cattle guard","at the end of the dirt drive","second house past the windmill"])+".";
-    if(n){c.phone="575-555-01"+String(ri(0,99)).padStart(2,"0");c.cong=pk(CG);c.clinic=ch(.5)?"here":ch(.7)?"other":"none";}};
+    if(n){c.phone="575-555-01"+String(ri(0,99)).padStart(2,"0");c.cong=pk(CG);c.clinic=ch(.5)?"here":ch(.7)?"other":"none";c.lang=ch(.35)?"es":"en";}};
   S.cen.slice(0,96).forEach((c,i)=>{const d=addD(TODAY,-12+Math.floor(i/9)),by=i%2?"en2":"en1",r=R();const t=(dd,out)=>c.tries.push({d:dd,by,out,note:""});
     if(r<.6){t(d,"ans");fin(c,d,by);}else if(r<.84){t(d,"nh");if(d<addD(TODAY,-3)&&ch(.6)){const d2=addD(d,ri(1,3));if(ch(.75)){t(d2,"ans");fin(c,d2,by);}else{t(d2,"nh");if(ch(.3)&&addD(d2,2)<=TODAY){t(addD(d2,2),"nh");c.st="nc";}else c.st="cb";}}else c.st="cb";}
     else if(r<.91){t(d,"vac");c.st="vac";}else if(r<.97){t(d,"ref");c.st="ref";}else{t(d,"nf");c.st="nf";}});}
@@ -32,7 +32,7 @@ function vDoors(){const cb=S.cen.filter(c=>c.st==="cb"),todo=S.cen.filter(c=>c.s
   h+='<div class="card"><h3>To do next</h3>'+(todo.length?tbl(["No.","Address",""],todo.slice(0,UI.all?999:15).map(row))+(todo.length>15&&!UI.all?'<button class="link" data-act="all">Show all '+todo.length+"</button>":""):"<p>Every address on the list has been visited.</p>")+"</div>";
   h+='<div class="card"><h3>A home that is not on the list</h3><p class="small muted">The address list is incomplete. If you pass a home that has no number on your list, add it and record it like any other.</p><button data-act="dooradd">Add an address</button></div>';
   return h;}
-function startDoor(id){const c=S.cen.find(x=>x.id===id);UI.F={t:"door",id,out:null,note:"",addr:c.addr,n55:null,gps:null,gpsFail:false,where:c.where||"",people:[0,1,2,3].map(()=>({name:"",age:"",sex:null,ok:null,bp:null,s:"",di:""})),phone:"",cong:"",clinic:null,tried:false};UI.mode="door";}
+function startDoor(id){const c=S.cen.find(x=>x.id===id);UI.F={t:"door",id,out:null,note:"",addr:c.addr,n55:null,gps:null,gpsFail:false,where:c.where||"",people:[0,1,2,3].map(()=>({name:"",age:"",sex:null,ok:null,bp:null,s:"",di:""})),phone:"",cong:"",clinic:null,lang:null,tried:false};UI.mode="door";}
 function vDoor(){const F=UI.F,c=S.cen.find(x=>x.id===F.id),T=F.tried,n=+F.n55||0;
   let h='<button class="link" data-act="doorcancel">‹ Back</button><h1>'+c.no+"</h1>";
   h+='<div class="card">'+(c.added?q("Address or road name",txt("addr",F.addr,"For example: 410 County Road 18"),T&&!F.addr.trim()):"<p><b>"+esc(c.addr)+"</b></p>")+(c.tries.length?'<p class="small muted">Earlier visits: '+c.tries.map(t=>fmtD(t.d)+", "+COUT[t.out].toLowerCase()+(t.note?" ("+esc(t.note)+")":"")).join("; ")+".</p>":"")+"</div>";
@@ -49,14 +49,14 @@ function vDoor(){const F=UI.F,c=S.cen.find(x=>x.id===F.id),T=F.tried,n=+F.n55||0
         +q("Would this person like visits from a volunteer?",seg(P+"ok",[["y","Yes"],["n","No"],["ns","Wants to think about it"]],p.ok),T&&!p.ok)
         +q("Blood pressure was offered. Was it taken?",seg(P+"bp",[["y","Taken"],["n","Declined"]],p.bp),T&&!p.bp)
         +(p.bp==="y"?q("Reading",'<div class="row" style="align-items:center">'+num(P+"s",p.s,"upper")+"<span>/</span>"+num(P+"di",p.di,"lower")+"</div>",T&&!(+p.s>=60&&+p.s<=300&&+p.di>=30&&+p.di<=200),"Seated, after resting for five minutes."):"")+"</div>";}
-    if(n)h+='<div class="card"><h3>The household</h3>'+q("Phone number",txt("phone",F.phone,"Leave empty if none or not given"))+q("Senior center, parish, chapter house or community center they take part in",txt("cong",F.cong,"Leave empty if none"))+q("Where do they usually go for health care?",seg("clinic",CCLIN(),F.clinic),T&&!F.clinic)+"</div>";}
+    if(n)h+='<div class="card"><h3>The household</h3>'+q("Phone number",txt("phone",F.phone,"Leave empty if none or not given"))+q("Senior center, parish, chapter house or community center they take part in",txt("cong",F.cong,"Leave empty if none"))+q("Where do they usually go for health care?",seg("clinic",CCLIN(),F.clinic),T&&!F.clinic)+q("Language they prefer for visits",seg("lang",[["en","English"],["es","Spanish"],["o","Another language"]],F.lang),T&&!F.lang)+"</div>";}
   h+=(T?'<div class="note warn">Some answers are missing. They are marked above.</div>':"")+'<div class="row"><button class="pri" data-act="doorsave">Save</button><button data-act="doorcancel">Cancel</button></div>';return h;}
 function saveDoor(){const F=UI.F,c=S.cen.find(x=>x.id===F.id),n=+F.n55||0,ps=F.people.slice(0,n);
   let bad=!F.out||(c.added&&!F.addr.trim());
-  if(F.out==="ans")bad=bad||F.n55==null||(!F.gps&&!F.gpsFail)||!F.where.trim()||(n>0&&!F.clinic)||ps.some(p=>!p.name.trim()||!(+p.age>=CEN.minAge&&+p.age<120)||!p.sex||!p.ok||!p.bp||(p.bp==="y"&&!(+p.s>=60&&+p.s<=300&&+p.di>=30&&+p.di<=200)));
+  if(F.out==="ans")bad=bad||F.n55==null||(!F.gps&&!F.gpsFail)||!F.where.trim()||(n>0&&!F.clinic)||(n>0&&!F.lang)||ps.some(p=>!p.name.trim()||!(+p.age>=CEN.minAge&&+p.age<120)||!p.sex||!p.ok||!p.bp||(p.bp==="y"&&!(+p.s>=60&&+p.s<=300&&+p.di>=30&&+p.di<=200)));
   if(bad){F.tried=true;UI.keep=true;return render();}
   if(c.added)c.addr=F.addr.trim();c.tries.push({d:TODAY,by:UI.who,out:F.out,note:F.note.trim()});const L=[];
-  if(F.out==="ans"){c.st="done";c.n55=n;c.people=ps.map(p=>({name:p.name.trim(),age:+p.age,sex:p.sex,ok:p.ok,bp:p.bp,s:p.bp==="y"?+p.s:"",di:p.bp==="y"?+p.di:""}));c.where=F.where.trim();if(F.gps)c.gps={...F.gps,d:TODAY};c.phone=F.phone.trim();c.cong=F.cong.trim();c.clinic=F.clinic||"";
+  if(F.out==="ans"){c.st="done";c.n55=n;c.people=ps.map(p=>({name:p.name.trim(),age:+p.age,sex:p.sex,ok:p.ok,bp:p.bp,s:p.bp==="y"?+p.s:"",di:p.bp==="y"?+p.di:""}));c.where=F.where.trim();if(F.gps)c.gps={...F.gps,d:TODAY};c.phone=F.phone.trim();c.cong=F.cong.trim();c.clinic=F.clinic||"";c.lang=F.lang||"";
     L.push(c.no+" saved: "+(n?n+(n===1?" person":" people")+" aged "+CEN.minAge+" or older listed, "+c.people.filter(p=>p.ok==="y").length+" would like visits.":"no one aged "+CEN.minAge+" or older lives here."));
     for(const p of c.people){const k=cenBp(p);if(k===2)L.push("CALL THE COORDINATOR NOW about "+p.name+"'s blood pressure reading ("+p.s+"/"+p.di+"). Stay with "+(p.sex==="F"?"her":"him")+" until you have spoken to the coordinator.");else if(k===1)L.push(p.name+"'s reading ("+p.s+"/"+p.di+") is flagged for the coordinator, who will pass it to the clinic. Tell "+(p.sex==="F"?"her":"him")+" the numbers and that the clinic may call.");}
     UI.note=[L.join("\n"),c.people.some(p=>cenBp(p)===2)?"bad":""];}

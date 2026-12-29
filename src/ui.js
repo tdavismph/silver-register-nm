@@ -13,10 +13,11 @@ function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++)
 
 /* ---------- small builders ---------- */
 const chip=(t,c)=>'<span class="chip '+(c||"")+'">'+esc(t)+"</span>";
-const seg=(path,opts,val,off)=>'<div class="seg">'+opts.map(o=>'<button data-set="'+path+'" data-v="'+esc(o[0])+'" class="'+(String(val)===String(o[0])?"on":"")+'"'+(off&&off.includes(o[0])?" disabled":"")+">"+esc(o[1])+"</button>").join("")+"</div>";
+const sayT=t=>SAYL.l?'<span data-say="'+esc(t)+'" data-lang="'+SAYL.l+'"></span>':esc(t);   // text read aloud to the elder
+const seg=(path,opts,val,off)=>'<div class="seg">'+opts.map(o=>'<button data-set="'+path+'" data-v="'+esc(o[0])+'" class="'+(String(val)===String(o[0])?"on":"")+'"'+(off&&off.includes(o[0])?" disabled":"")+">"+sayT(o[1])+"</button>").join("")+"</div>";
 const YN=[["y","Yes"],["n","No"]],YNA=[["y","Yes"],["n","No"],["na","Does not apply"]];
 const multi=(path,opts,arr)=>'<div class="seg multi neutral">'+opts.map(o=>'<button data-tog="'+path+'" data-v="'+esc(o[0])+'" class="'+((arr||[]).includes(o[0])?"on":"")+'">'+esc(o[1])+"</button>").join("")+"</div>";
-const q=(label,inner,miss,hint)=>'<div class="q'+(miss?" miss":"")+'"><label class="t">'+esc(label)+"</label>"+(hint?'<p class="small muted">'+esc(hint)+"</p>":"")+inner+"</div>";
+const q=(label,inner,miss,hint)=>'<div class="q'+(miss?" miss":"")+'"><label class="t">'+sayT(label)+"</label>"+(hint?'<p class="small muted">'+esc(hint)+"</p>":"")+inner+"</div>";
 const num=(path,val,ph,w,live)=>'<input type="number" inputmode="numeric" min="0" data-n="'+path+'"'+(live?' data-live="1"':"")+' value="'+esc(val??"")+'" placeholder="'+esc(ph||"")+'" style="width:'+(w||96)+'px">';
 const txt=(path,val,ph,w)=>'<input type="text" data-n="'+path+'" value="'+esc(val??"")+'" placeholder="'+esc(ph||"")+'" style="width:'+(w||"100%")+'">';
 const box=(path,label,on)=>'<label class="ck"><input type="checkbox" data-c="'+path+'"'+(on?" checked":"")+"><span>"+label+"</span></label>";
@@ -41,7 +42,7 @@ const INFO=[
  ["For the monthly review",()=>"Flags that are not urgent. Go through them at the next monthly Care Group meeting and record what was done for each."],
  ["Vision and hearing list",()=>"Routine flags from the vision and hearing checks. They are kept as one list to go through with the volunteers at the monthly meeting, not as separate tasks."],
  ["Passed to the clinic",()=>"Flags you have sent on to the clinic that the clinic has not yet acted on."],
- ["Handyman jobs open",()=>"Repairs and safety fittings on the work list for the church handyman teams that are not yet marked as done."],
+ ["Handyman jobs open",()=>"Repairs and safety fittings on the work list for the hosts' volunteer handyman teams that are not yet marked as done."],
  ["Health worker places open",()=>"How many more patients the health workers can take today. The aim is "+CFG.caseMax+" patients for each worker at one time, which is also the upper limit. A worker with fewer than "+CFG.caseLow+" has more room than usual, and the clinic can route more patients to a health worker episode."],
  ["Episodes open now",()=>"Patients in a "+CFG.epDays+"-day health worker episode today, against the most the workers can carry at "+CFG.caseMax+" each."],
  ["Patients in an episode",()=>"Patients you are visiting now. The usual range is "+CFG.caseLow+" to "+CFG.caseMax+" at one time, which is the caseload of the Connected Care program in Oregon."]];
@@ -330,11 +331,12 @@ function vSettings(){const f=(label,path,hint)=>'<div class="minrow"><div class=
 
 /* ---------- frame ---------- */
 function render(){const w=me(),y=window.scrollY,tabs=TABS[w.role];if(!tabs.some(t=>t[0]===UI.tab))UI.tab=tabs[0][0];
-  $("#who").textContent=(w.role==="admin"?"Administrator":ROLE[w.role]+": "+w.name)+" · example data";
+  const ul=userLang();document.documentElement.lang=ul;$("#lang").textContent=ul==="es"?"English":"Español";
+  $("#who").textContent=(w.role==="admin"?tr("Administrator",ul):tr(ROLE[w.role],ul)+": "+w.name)+" · "+tr("example data",ul);
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
   const V={todo:vTodo,newref:()=>{if(!UI.F||UI.F.t!=="ck")startCk("");return vCk();},patients:vPatients,billing:vBilling,reports:vReports,today:vToday,mine:vMine,time:vTime,workers:vWorkers,settings:vSettings,...XV};
   const M={person:vPerson,work:vWork,handoff:vHandoff,...XM};
-  $("#app").innerHTML=(UI.mode?M[UI.mode]:V[UI.tab])();if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
+  $("#app").innerHTML=(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
   $("#role").innerHTML=g("clinic","Clinic")+g("chw","Health workers")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census)")+g("admin","Administrator");$("#role").value=UI.who;}
@@ -362,7 +364,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(A==="flagdone"){const f=S.flag.find(x=>x.id===d.id),v=$("#fa_"+d.id).value;if(!v){UI.note=["Choose the action taken before recording it.","warn"];UI.keep=true;return render();}f.status="done";f.done=TODAY;f.act=v;UI.note=["Recorded: "+v+"."];UI.keep=true;return render();}
   if(A==="addtime"){const F=UI.F;if(!F.kind||!(+F.min>0)||!F.d||F.d>TODAY){F.tried=true;UI.keep=true;return render();}S.t.push({id:uid("t"),chw:UI.who,d:F.d,p:null,kind:F.kind,min:Math.round(+F.min)});UI.note=[Math.round(+F.min)+" minutes of "+F.kind.toLowerCase()+" added."];UI.F=null;UI.ym=F.d.slice(0,7);return render();}});
 document.addEventListener("input",e=>{const el=e.target,d=el.dataset;if(el.type==="checkbox")return;
-  if(d.n&&UI.F){setPath(UI.F,d.n,el.value);if(d.live){const t=$("#tot");if(t)t.innerHTML=totHtml(UI.F);const b=$("#bpn");if(b)b.innerHTML=bpNote(UI.F);const vb=$("#vbpn");if(vb)vb.innerHTML=volBpNote(UI.F);const dn=$("#dmn");if(dn)dn.innerHTML=dmNote(UI.F);}return;}
+  if(d.n&&UI.F){setPath(UI.F,d.n,el.value);if(d.live){const t=$("#tot");if(t)t.innerHTML=totHtml(UI.F);const b=$("#bpn");if(b)b.innerHTML=bpNote(UI.F);const vb=$("#vbpn");if(vb)vb.innerHTML=volBpNote(UI.F);const dn=$("#dmn");if(dn)dn.innerHTML=dmNote(UI.F);for(const x of [t,b,vb,dn])translateTree(x);}return;}
   if(d.cfg){const v=+el.value;if(el.value!==""&&v>=0)setPath(CFG,d.cfg,v);return;}
   if(el.id==="q"){UI.q=el.value;UI.all=false;UI.keep=true;render();const n=$("#q");n.focus();n.setSelectionRange(n.value.length,n.value.length);}});
 document.addEventListener("change",e=>{const el=e.target,d=el.dataset;

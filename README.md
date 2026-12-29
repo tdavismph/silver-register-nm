@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.1. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.2. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -28,9 +28,15 @@ Each community has its own health worker: a promotora, a certified community hea
 - **New Mexico programs.** SHIP counseling through the Aging and Disability Resource Center (1-800-432-2080), the state quitline (1-800-QUIT-NOW; Spanish 1-855-DEJELO-YA), LIHEAP through the Health Care Authority, weatherization through Housing New Mexico, the property valuation limit for older homeowners, and Medicaid medical transportation.
 - **Worker titles.** Each health worker's title appears with the name; shared text says "health worker".
 
+## Spanish
+
+Each user chooses English or Español with the button at the top. Each elder has a preferred language, set on the elder's page or at the census door. During a visit, the questions read aloud appear in the elder's language, with the volunteer's language underneath when the two differ. Paper forms print in English, Spanish, or both. Answers are saved as codes, so a visit in Spanish is flagged and counted exactly like one in English.
+
+The screens are written in English, and `src/es.js` holds the Spanish for each piece of text, keyed by the English, with names, numbers and dates kept out of the key (`src/i18n.js`). Another language needs only another list. The published instruments use their official Spanish: the PHQ-2 (Pfizer's US Spanish version), the Hunger Vital Sign statements, and the CDC/ADA Prueba de riesgo de prediabetes. Everything else, including the Hunger Vital Sign answer options, is a draft translation pending review by native speakers from New Mexico; one small notice at the top of the page says so.
+
 ## Not yet in this build
 
-In the order proposed: a full Spanish version; a Medicaid CHW and CHR billing line beside the Medicare codes G0019 and G0022 (until then, a full-benefit Medicaid member without Medicare is routed to the volunteer tier); the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
+In the order proposed: a Medicaid CHW and CHR billing line beside the Medicare codes G0019 and G0022 (until then, a full-benefit Medicaid member without Medicare is routed to the volunteer tier); the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
 
 ## Files
 

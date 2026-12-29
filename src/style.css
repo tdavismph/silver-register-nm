@@ -130,3 +130,12 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 .stbl{border-collapse:collapse;font-size:12.5px;margin:6px 0}.stbl td,.stbl th{border:1px solid #999;padding:2px 8px;text-align:left}
 .sfoot{font-size:12px;color:#444;border-top:1px solid #999;padding-top:6px;margin-top:16px}
 @media print{.sheet{border:0;padding:0;max-width:none;font-size:12.5px;line-height:1.35}.sheet .stbl{font-size:10.5px}.sheet .stbl td,.sheet .stbl th{padding:1px 6px}.sheet .sq li{margin-bottom:5px}.sheet .slines{margin:4px 0 10px}.sheet .surg{margin:8px 0}}
+/* languages */
+.langb{margin-left:auto;font-weight:700}
+.saytr{display:block;font-size:.82em;font-weight:400;color:var(--muted);font-style:italic}
+.seg button .saytr{font-size:.75em}
+.draft{font-size:12px;color:var(--muted);margin:2px 0 8px}
+.sheet.both .saytr{color:#444}
+.sheet [data-say]:not(.bxo [data-say]) .saytr{display:block}
+.bxo [data-say] .saytr{display:inline;margin-left:4px}.bxo [data-say] .saytr::before{content:"/ "}
+.noprint.row{flex-wrap:wrap}.noprint .seg{flex-wrap:wrap}.sheet{overflow-wrap:anywhere}.bxo{white-space:normal}
