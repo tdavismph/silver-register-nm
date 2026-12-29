@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.2. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.3. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -34,9 +34,15 @@ Each user chooses English or Español with the button at the top. Each elder has
 
 The screens are written in English, and `src/es.js` holds the Spanish for each piece of text, keyed by the English, with names, numbers and dates kept out of the key (`src/i18n.js`). Another language needs only another list. The published instruments use their official Spanish: the PHQ-2 (Pfizer's US Spanish version), the Hunger Vital Sign statements (as printed in FRAC's screening algorithm, to be confirmed with Children's HealthWatch), and the CDC/ADA Prueba de riesgo de prediabetes. Everything else, including the Hunger Vital Sign answer options, is a draft translation pending review by native speakers from New Mexico; one small notice at the top of the page says so.
 
+## Medicaid billing
+
+The referral checklist decides who pays for health worker time. A patient with Medicare Part B is billed to Medicare under the Community Health Integration codes G0019 and G0022, as before; New Mexico Medicaid covers the coinsurance for full dual-eligible patients. A patient without Medicare but with full-benefit New Mexico Medicaid is billed to Medicaid under the CHW and CHR benefit: CPT 98960, each 30 minutes, at most 16 units in any 30 days without prior authorization (Health Care Authority Supplement 25-10, 28 August 2025). Limited-benefit categories are not covered.
+
+The app counts Medicaid units by day of service and applies the 30-day limit; units above it are shown as needing prior authorization. The billing screen, the export for the billing office and the reports show both payers. Three figures in Settings are not confirmed: the rate ($30 a unit, from the $60 an hour that the Health Care Authority presented to the legislature in July 2024), whether a part of 30 minutes on a day can make a unit (the app assumes not), and the Z-codes from Appendix A of the supplement that each claim needs as a diagnosis.
+
 ## Not yet in this build
 
-In the order proposed: a Medicaid CHW and CHR billing line beside the Medicare codes G0019 and G0022 (until then, a full-benefit Medicaid member without Medicare is routed to the volunteer tier); the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
+In the order proposed: the knowledge, practice and coverage (KPC) household survey; data entry without a connection, with later upload. These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
 
 ## Files
 

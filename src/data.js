@@ -24,7 +24,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.2";
+const BUILD="NM 0.3";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -42,6 +42,11 @@ const CFG={
   start:addD(TODAY,-236),            // the example program is in its 8th month
   // Medicare Community Health Integration (CHI). 2026 national rates before geographic adjustment, as given in the SILVER pitch deck. Confirm with the billing office.
   rate:{g19:86.17,g22:31.73},
+  /* New Mexico Medicaid CHW and CHR benefit (HCA Supplement 25-10, 28 August 2025): CPT 98960, each 30 minutes; full-benefit members only;
+     16 units per member in any 30-day period without prior authorization; 10 units a day for each worker. Medicare is billed first when the member has it.
+     rate: $60 an hour ($30 a unit), as the Health Care Authority presented it to the legislature in July 2024; check the current fee schedule.
+     minUnit: least minutes on one day that make a unit. 30 is the cautious reading; confirm with the billing office. */
+  mcaid:{code:"98960",unitMin:30,minUnit:30,rate:30,cap:16,capDays:30,dayMax:10},
   first:60,                          // minutes of countable time in a calendar month before G0019 can be billed
   add:30,                            // minutes for each unit of G0022
   medicare:80,                       // % of the allowed amount paid by Medicare
@@ -166,20 +171,35 @@ const epDay=e=>diff(TODAY,e.start);
 const openOf=chw=>S.ep.filter(e=>e.chw===chw&&!e.end);
 const barsOf=pid=>S.b.filter(b=>b.p===pid);
 const liveBars=pid=>barsOf(pid).filter(b=>!b.res&&b.status!=="declined");
-const covOK=c=>c.partB==="y"&&c.notElse==="y"&&!!c.path&&c.path!=="none";
+/* Who pays for health worker time: Medicare (CHI codes) when the patient has Part B, otherwise full-benefit New Mexico Medicaid (CPT 98960). */
+const payer=c=>!c||c.notElse!=="y"?null:c.partB==="y"?(c.path&&c.path!=="none"?"mcare":null):c.partB==="n"&&c.mcaid==="y"?"mcaid":null;
+const covOK=c=>!!payer(c);
+const PAYER={mcare:"Medicare",mcaid:"Medicaid"};
 const billableEp=e=>{const c=IX.ck[e.ck];return !!c&&covOK(c.cov)&&c.signed;};
 const epAt=(pid,ym)=>eps(pid).filter(e=>e.start.slice(0,7)<=ym&&(!e.end||e.end.slice(0,7)>=ym)).pop()||lastEp(pid);
 const condTxt=(c,L)=>L==="O"?"Other: "+(c.other||""):COND[L][0];
 /* Whether a row of logged time counts toward billing.
    count: tied to a barrier in the plan. pend: tied to a barrier the practitioner has not yet reviewed. other: with the patient, not tied to a countable barrier. */
 function rowState(r){if(!r.p)return"non";if(r.kind==="Travel")return"travel";if(!r.b)return"other";const s=IX.b[r.b].status;return s==="review"?"pend":s==="declined"?"other":"count";}
+/* Medicaid units for a patient, by day of service: whole units of 30 minutes each day, then at most 16 in any 30 days.
+   Kept until the next screen is drawn, since every report asks for them. */
+const MCU={};
+const mcUnitsDay=min=>{const M=CFG.mcaid;return Math.floor(min/M.unitMin)+(+M.minUnit<+M.unitMin&&min%M.unitMin>=M.minUnit?1:0);};
+function mcaidDays(pid){if(MCU[pid])return MCU[pid];const byD={};
+  for(const r of S.t){if(r.p!==pid||rowState(r)!=="count")continue;const e=eps(pid).filter(e=>e.start<=r.d&&(!e.end||e.end>=r.d)).pop();if(!e||!billableEp(e)||payer(IX.ck[e.ck].cov)!=="mcaid")continue;byD[r.d]=(byD[r.d]||0)+r.min;}
+  const days=Object.keys(byD).sort(),out={};
+  for(const d of days){const u=mcUnitsDay(byD[d]),prior=sum(days.filter(x=>x<d&&diff(d,x)<CFG.mcaid.capDays).map(x=>out[x].u));out[d]={min:byD[d],raw:u,u:Math.max(0,Math.min(u,CFG.mcaid.cap-prior))};}
+  return MCU[pid]=out;}
 function units(min){const g19=min>=CFG.first?1:0,g22=g19?Math.floor((min-CFG.first)/CFG.add):0;return{g19,g22,amt:g19*CFG.rate.g19+g22*CFG.rate.g22};}
 /* One line per patient for a calendar month (ym = "2026-11"). */
 function monthBill(ym,chw){const m={};
   for(const r of S.t){if(!r.p||r.d.slice(0,7)!==ym||(chw&&r.chw!==chw))continue;
     const o=m[r.p]=m[r.p]||{p:IX.p[r.p],count:0,pend:0,other:0,travel:0,dates:new Set(),codes:new Set()},st=rowState(r);o[st]+=r.min;
     if(st==="count"){o.dates.add(r.d);const b=IX.b[r.b];o.codes.add(BAR[b.key].code);}}
-  return Object.values(m).map(o=>{o.ep=epAt(o.p.id,ym);o.ok=!!o.ep&&billableEp(o.ep);o.ck=o.ep?IX.ck[o.ep.ck]:null;Object.assign(o,o.ok?units(o.count):{g19:0,g22:0,amt:0});return o;})
+  return Object.values(m).map(o=>{o.ep=epAt(o.p.id,ym);o.ok=!!o.ep&&billableEp(o.ep);o.ck=o.ep?IX.ck[o.ep.ck]:null;o.payer=o.ok?payer(o.ck.cov):null;o.mu=0;o.mheld=0;
+      if(o.payer==="mcaid"){const D=mcaidDays(o.p.id);for(const d in D)if(d.slice(0,7)===ym){o.mu+=D[d].u;o.mheld+=D[d].raw-D[d].u;}Object.assign(o,{g19:0,g22:0,amt:o.mu*CFG.mcaid.rate});}
+      else Object.assign(o,o.payer==="mcare"?units(o.count):{g19:0,g22:0,amt:0});
+      o.bill=o.g19>0||o.mu>0;o.got=o.payer==="mcaid"?o.amt:o.amt*CFG.collect/100;return o;})
     .sort((a,b)=>cmp(a.p.sort,b.p.sort));}
 const months=()=>{const out=[];let y=+CFG.start.slice(0,4),m=+CFG.start.slice(5,7);const ty=+TODAY.slice(0,4),tm=+TODAY.slice(5,7);while(y<ty||(y===ty&&m<=tm)){out.push(y+"-"+String(m).padStart(2,"0"));m++;if(m>12){m=1;y++;}}return out;};
 const visitsDone=e=>S.a.filter(a=>a.ep===e.id&&a.kind===KINDS[0]).length;
@@ -192,6 +212,7 @@ const PLACES=CFG.comm.flatMap((m,i)=>m.places.map(x=>({n:x.n,c:m.n,cg:i+1})));
 const COMM=cg=>CFG.comm[cg-1];
 const HOSTT={senior:"Senior center",parish:"Parish or congregation",chapter:"Chapter house",center:"Community center"};
 const CHWOF={1:"chw1",2:"chw2",3:"chw3"};   // the health worker who serves each community
+const MR=rng(4441);
 function build(){
   const R=rng(20261121),N=(m,sd)=>{let u=0;for(let i=0;i<6;i++)u+=R();return m+sd*(u-3)*1.414},pick=a=>a[Math.floor(R()*a.length)],shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;},ch=p=>R()<p,ri=(a,b)=>a+Math.floor(R()*(b-a+1));
   // Common first names and surnames in New Mexico. None is specific to one tribe.
@@ -216,6 +237,7 @@ function build(){
   for(const {d,p} of plan){
     const cond=[];for(const [L,pr] of [["A",.6],["B",.3],["C",.2],["D",.26],["E",.2],["F",.1],["G",.36],["H",.13]])if(ch(pr))cond.push(L);if(!cond.length)cond.push("A");
     const cov={partB:ch(p.age<65?.1:.87)?"y":"n",notElse:ch(.97)?"y":"n",path:(u=>u<.42?"dual":u<.8?"slide":"pays")(R())};   // under 65, Medicare only with a disability
+    if(cov.partB==="n"){cov.mcaid=MR()<(p.age<65?.5:.15)?"y":"n";delete cov.path;}   // full-benefit Medicaid without Medicare: an invented share, from its own random series
     const core={},blk={},links={},keys=[];
     for(const c of CORE){const f=ch(PR[c.k]);core[c.k]=f?c.flag:(c.flag==="y"?"n":"y");if(f)keys.push(c.k);}
     for(const L of cond)for(const b of BLOCK[L]||[]){if(b.na&&ch(.45)){blk[b.k]="na";continue;}const f=ch(.34);blk[b.k]=f?b.flag:(b.flag==="y"?"n":"y");if(f)keys.push(b.k);}
