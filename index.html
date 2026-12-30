@@ -191,7 +191,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.8.1";
+const BUILD="NM 0.8.2";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -1069,7 +1069,7 @@ function vCensus(){const s=cenStats(),A=s.A,cnt=k=>A.filter(c=>c.st===k).length,
   let h="<h1>Census</h1><p class='muted'>"+esc(CEN.area)+": the part of "+esc(COMM(CEN.cg).n)+" where a fourth Care Group is being formed. Enumerators visit every address on the list, and any home missing from it, to list the adults aged "+CEN.minAge+" or older.</p>";
   h+='<h2 class="rep">1. Progress</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Addresses visited at least once",s.tried.length,A.length)+bar("Addresses finished",s.closed.length,A.length,null,"Finished means answered, vacant, declined, not found, or no contact after "+CEN.tries+" visits")+bar("Location confirmed at the door",s.done.filter(c=>c.gps).length,s.done.length,null,"Of the addresses where someone answered")+"</table></div><div class='row'>"+chip(cnt("cb")+" waiting for a call-back","bad")+chip(cnt("todo")+" not yet visited","warn")+chip(A.filter(c=>c.added).length+" added that were not on the list")+"</div></div>";
   h+='<h2 class="rep">2. What happened at each address</h2><div class="card">'+tbl(["Result","#Addresses","#%"],[["done","Someone answered"],["cb","No one home, call back"],["nc","No contact after "+CEN.tries+" visits"],["vac","Vacant or not a home"],["ref","Did not want to take part"],["nf","Could not find it"]].map(o=>"<tr><td>"+o[1]+"</td><td class='n'>"+cnt(o[0])+"</td><td class='n'>"+(pct(cnt(o[0]),s.tried.length)??"")+"%</td></tr>"))+"<p class='small muted'>Percentages are of the "+s.tried.length+" addresses visited so far.</p></div>";
-  h+='<h2 class="rep">3. Who was found</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Homes with someone aged "+CEN.minAge+" or older",s.hh.length,s.done.length,null,"Of the homes where someone answered")+bar("Would like volunteer visits",s.yes.length,s.P.length,null,"Of the "+s.P.length+" people aged "+CEN.minAge+" or older listed")+bar("Want to think about it",s.ns.length,s.P.length)+bar("Blood pressure taken",s.bp.length,s.P.length)+bar("Reading at or above "+CFG.bp.report.join("/"),s.hi.length,s.bp.length,null,"Of those with a reading. One reading at the door is not a diagnosis.")+"</table></div>"
+  h+='<h2 class="rep">3. Who was found</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Homes with someone aged "+CEN.minAge+" or older",s.hh.length,s.done.length,null,"Homes, of the "+s.done.length+" where someone answered. These "+s.hh.length+" homes hold "+s.P.length+" people aged "+CEN.minAge+" or older.")+bar("People who would like volunteer visits",s.yes.length,s.P.length,null,"People, of the "+s.P.length+" aged "+CEN.minAge+" or older listed")+bar("People who want to think about it",s.ns.length,s.P.length)+bar("Blood pressure taken",s.bp.length,s.P.length)+bar("Reading at or above "+CFG.bp.report.join("/"),s.hi.length,s.bp.length,null,"Of those with a reading. One reading at the door is not a diagnosis.")+"</table></div>"
     +"<p><b>Volunteers needed:</b> "+Math.ceil(s.yes.length/8)+" for the "+s.yes.length+" people who said yes so far, at 8 elders for each volunteer. Projected to the whole list: about "+Math.ceil(s.yes.length/Math.max(s.closed.length,1)*A.length/8)+".</p></div>";
   h+='<h2 class="rep">4. Blood pressure readings for the clinic</h2><div class="card">'+(s.hi.length?tbl(["Name","No.","#Reading","Usual care","Phone"],s.hi.sort((a,b)=>cmp(b.p.s,a.p.s)).map(o=>"<tr><td>"+esc(o.p.name)+" ("+o.p.age+")</td><td>"+o.c.no+"</td><td class='n'>"+(cenBp(o.p)===2?"<b>":"")+o.p.s+"/"+o.p.di+(cenBp(o.p)===2?"</b>":"")+"</td><td>"+({here:"This clinic",other:"Another",none:"None"}[o.c.clinic]||"")+"</td><td>"+esc(o.c.phone)+"</td></tr>")):"<p>None so far.</p>")+"<p class='small muted'>These people are not yet patients of the program. What the clinic may be told about them, and with what consent, is one of the privacy questions to settle before real use.</p></div>";
   h+='<h2 class="rep">5. By enumerator</h2><div class="card">'+tbl(["Enumerator","#Doors","#Answered","#Days worked"],ens.map(w=>{const t=A.flatMap(c=>c.tries.filter(x=>x.by===w.id));return"<tr><td>"+esc(w.name)+"</td><td class='n'>"+t.length+"</td><td class='n'>"+t.filter(x=>x.out==="ans").length+"</td><td class='n'>"+new Set(t.map(x=>x.d)).size+"</td></tr>";}))+"</div>";
@@ -3307,7 +3307,11 @@ const ES={
 "Destination on the last checklist:": "Destino en la última lista:",
 "I have seen this": "Ya lo vi",
 "Volunteer visits stopped": "Visitas de voluntarios suspendidas",
-"new, at the person's request": "nuevas, a petición de la persona"
+"new, at the person's request": "nuevas, a petición de la persona",
+"Homes, of the {0} where someone answered. These {1} homes hold {2} people aged {3} or older.": "Casas, de las {0} donde alguien contestó. En estas {1} casas hay {2} personas de {3} años o más.",
+"People who would like volunteer visits": "Personas que quieren visitas de voluntarios",
+"People, of the {0} aged {1} or older listed": "Personas, de las {0} de {1} años o más anotadas",
+"People who want to think about it": "Personas que quieren pensarlo"
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};

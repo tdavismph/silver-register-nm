@@ -1863,5 +1863,9 @@ const ES={
 "Destination on the last checklist:": "Destino en la última lista:",
 "I have seen this": "Ya lo vi",
 "Volunteer visits stopped": "Visitas de voluntarios suspendidas",
-"new, at the person's request": "nuevas, a petición de la persona"
+"new, at the person's request": "nuevas, a petición de la persona",
+"Homes, of the {0} where someone answered. These {1} homes hold {2} people aged {3} or older.": "Casas, de las {0} donde alguien contestó. En estas {1} casas hay {2} personas de {3} años o más.",
+"People who would like volunteer visits": "Personas que quieren visitas de voluntarios",
+"People, of the {0} aged {1} or older listed": "Personas, de las {0} de {1} años o más anotadas",
+"People who want to think about it": "Personas que quieren pensarlo"
 };
