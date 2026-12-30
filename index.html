@@ -152,6 +152,7 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 .bxo [data-say] .saytr{display:inline;margin-left:4px}.bxo [data-say] .saytr::before{content:"/ "}
 .noprint.row{flex-wrap:wrap}.noprint .seg{flex-wrap:wrap}.sheet{overflow-wrap:anywhere}.bxo{white-space:normal}
 .sheet .kskip [data-say] .saytr{display:inline!important;margin-left:4px}.sheet .kskip [data-say] .saytr::before{content:"/ "}
+#vrest:not([hidden]){display:flex;flex-direction:column;gap:16px}
 </style></head>
 <body>
 <div class="bar"><div class="wrap">
@@ -190,7 +191,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.7";
+const BUILD="NM 0.8";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -600,28 +601,28 @@ const visitedIn=(pid,ym)=>visitsOf(pid).some(v=>v.d.slice(0,7)===ym);
 const chkNames=a=>a.map(c=>CHK[c].n).join(", ");
 function volTasks(vol){const out=[],ym=TODAY.slice(0,7);
   for(const p of myElders(vol)){const lv=lastVisit(p.id),why=[];let pr=2;const e=lastEp(p.id);
-    if(visitedIn(p.id,ym))continue;
+    if(visitedIn(p.id,ym)||p.stop)continue;
     if(!lv){why.push("New on your list. The first visit has not been made");pr=1;}
     else{const gap=diff(TODAY,lv.d);why.push("Not yet visited in "+MONL[+ym.slice(5,7)-1]+". Last visit: "+fmtD(lv.d));if(gap>45){why.push(gap+" days since the last visit");pr=1;}}
     const due=dueChecks(p.id,TODAY);if(due.length)why.push("Due at this visit: "+chkNames(due));
     if(e&&e.end&&e.handoff&&e.handoff.vol===vol&&diff(TODAY,e.end)<=60)why.push("Handed back from the CHW on "+fmtD(e.end)+(e.handoff.watch.length?". Asked to keep watching: "+e.handoff.watch.map(id=>BAR[IX.b[id].key].label).join("; "):""));
     out.push({p:pr,person:p,why:why.join(". ")+"."});}
   return out.sort((a,b)=>a.p-b.p||cmp((a.person.sort,b.person.sort)));}
-function vVToday(){const w=me(),ts=volTasks(w.id),el=myElders(w.id),ym=TODAY.slice(0,7),done=el.filter(p=>visitedIn(p.id,ym)).length;
+function vVToday(){const w=me(),ts=volTasks(w.id),el=myElders(w.id).filter(p=>!p.stop),ym=TODAY.slice(0,7),done=el.filter(p=>visitedIn(p.id,ym)).length;
   let h="<h1>Today</h1><p class='muted'>"+fmtD(TODAY)+". Every line says why the person is on the list.</p>"+noteHtml();
   h+='<div class="grid">'+stat("My elders",el.length)+stat("Visited in "+MON[+ym.slice(5,7)-1],done+" of "+el.length)+stat("Still to visit",ts.length)+"</div>";
   h+=ts.map(t=>'<div class="card task p'+t.p+'"><div class="row"><div class="grow"><h3>'+(t.p===1?"Priority":"Due this month")+"</h3><h2>"+esc(t.person.name)+' <span class="muted small">'+esc(t.person.place)+"</span></h2><p class='small'>"+esc(t.why)+'</p></div><button class="pri" data-act="visit" data-id="'+t.person.id+'">Start visit</button></div></div>').join("");
   if(!ts.length)h+='<div class="note">Everyone on your list has been visited this month.</div>';return h;}
 function vVMine(){const w=me(),el=myElders(w.id),ym=TODAY.slice(0,7);
   return"<h1>My elders</h1><p class='muted'>"+el.length+" people. One visit a month.</p>"+noteHtml()+'<div class="card">'+tbl(["Name","Community","Last visit","Due at the next visit",""],el.map(p=>{const lv=lastVisit(p.id),due=dueChecks(p.id,TODAY);
-    return"<tr><td>"+pLink(p)+'<div class="small muted">'+p.age+" years · "+esc(p.phone)+"</div></td><td>"+esc(p.place)+"</td><td>"+(lv?fmtD(lv.d):"")+" "+(visitedIn(p.id,ym)?chip("This month","good"):chip("Not this month","warn"))+"</td><td class='small'>"+esc(due.length?chkNames(due):"Blood pressure only")+'</td><td><button data-act="visit" data-id="'+p.id+'">Visit</button></td></tr>';}))+"</div>";}
+    return"<tr><td>"+pLink(p)+'<div class="small muted">'+p.age+" years · "+esc(p.phone)+"</div></td><td>"+esc(p.place)+"</td><td>"+(lv?fmtD(lv.d):"")+" "+(p.stop?chip("Visits stopped"):visitedIn(p.id,ym)?chip("This month","good"):chip("Not this month","warn"))+"</td><td class='small'>"+(p.stop?"":esc(due.length?chkNames(due):"Blood pressure only"))+"</td><td>"+(p.stop?"":'<button data-act="visit" data-id="'+p.id+'">Visit</button>')+"</td></tr>";}))+"</div>";}
 /* The page a volunteer or the coordinator sees for one elder. It shows nothing from the clinic's record. */
 function vElder(){const p=IX.p[UI.pid],w=me(),vs=visitsOf(p.id).slice().reverse(),e=lastEp(p.id),fl=S.flag.filter(f=>f.p===p.id).reverse(),jobs=S.job.filter(j=>j.p===p.id);
   let h='<button class="link" data-act="back">‹ Back</button>'+noteHtml()+"<h1>"+esc(p.name)+'</h1><div class="row">'+chip(p.age+" years")+chip(p.place+", "+p.comm)+" "+chip("Prefers "+LANGN[p.lang||"en"],"info")+(p.phone?chip(p.phone):"")+"</div>";
-  h+='<div class="card"><dl class="kv"><dt>Volunteer visitor</dt><dd>'+(p.vol?esc(IX.w[p.vol].name)+" (Care Group "+IX.w[p.vol].cg+")":"None yet")+"</dd><dt>Enrolled</dt><dd>"+fmtD(p.enr)+"</dd><dt>Visits made</dt><dd>"+vs.length+"</dd></dl>"
-    +(w.role==="vol"&&p.vol===w.id?'<div class="row"><button class="pri" data-act="visit" data-id="'+p.id+'">Record a visit</button></div>':"")
+  h+='<div class="card"><dl class="kv"><dt>Volunteer visitor</dt><dd>'+(p.vol?esc(IX.w[p.vol].name)+" (Care Group "+IX.w[p.vol].cg+")":"None yet")+"</dd><dt>Listed for visits</dt><dd>"+fmtD(p.enr)+"</dd><dt>Visits made</dt><dd>"+vs.length+"</dd></dl>"
+    +(w.role==="vol"&&p.vol===w.id&&!p.stop?'<div class="row"><button class="pri" data-act="visit" data-id="'+p.id+'">Record a visit</button></div>':"")
     +((w.role==="coord"||(w.role==="vol"&&p.vol===w.id))?'<div class="row small"><span class="muted">Language for visits:</span><div class="seg">'+Object.keys(LANGS).map(l=>'<button class="'+((p.lang||"en")===l?"on":"")+'" data-act="plang" data-id="'+p.id+'" data-v="'+l+'">'+LANGS[l]+"</button>").join("")+"</div></div>":"")
-    +(w.role==="coord"&&p.vol?'<div class="row"><button data-act="paper" data-id="'+p.id+'">Enter a paper form</button></div><p class="small muted">For a visit recorded on the printed forms by '+esc(IX.w[p.vol].name)+". The app decides what is flagged, as it does for a visit recorded on a phone.</p>":"")+"</div>";
+    +(w.role==="coord"&&p.vol&&!p.stop?'<div class="row"><button data-act="paper" data-id="'+p.id+'">Enter a paper form</button></div><p class="small muted">For a visit recorded on the printed forms by '+esc(IX.w[p.vol].name)+". The app decides what is flagged, as it does for a visit recorded on a phone.</p>":"")+"</div>"+conBlock(p,w);
   if(e&&!e.end)h+='<div class="note">A CHW, '+esc(IX.w[e.chw].name)+", is also visiting this person until about "+fmtD(addD(e.start,CFG.epDays))+". Keep making your monthly visit.</div>";
   if(e&&e.end&&e.handoff&&e.handoff.vol)h+='<div class="card task p2"><h3>Handed back from the CHW</h3><p>On '+fmtD(e.end)+"."+(e.handoff.watch.length?" Asked to keep watching: "+e.handoff.watch.map(id=>esc(BAR[IX.b[id].key].label)).join("; ")+".":"")+(e.handoff.note?" "+esc(e.handoff.note):"")+"</p><p class='small muted'>Observe and report. Do not act on these yourself.</p></div>";
   h+='<div class="card"><h3>Checks</h3>'+tbl(["Check","How often","Last done","Now"],CHKS.map(c=>{const l=lastDone(p.id,c,TODAY),due=dueChecks(p.id,TODAY).includes(c);return"<tr><td>"+CHK[c].n+"</td><td class='small'>"+CHK[c].when+"</td><td>"+(l?fmtD(l):"Never")+"</td><td>"+(due?chip("Due","warn"):"")+"</td></tr>";}))+"</div>";
@@ -633,7 +634,7 @@ const flagDetail=f=>!f.detail?"":(f.detail.includes("?")?"Answered No: ":"")+f.d
 const flagChip=f=>f.status==="done"?chip(f.act||"Closed","good"):f.to==="chw"?chip("With "+IX.w[f.chw].name,"info"):f.to==="clinic"&&f.type!=="vax"&&f.seen?chip("With the clinic","info"):f.to==="clinic"?chip("With the clinic","info"):chip(f.urg?"Urgent: open":"Open",f.urg?"bad":"warn");
 
 function startVisit(pid,paper){const due=dueChecks(pid,TODAY),on={},a={};CHKS.forEach(c=>{a[c]={};});a.dm.sex=IX.p[pid].sex;due.forEach((c,i)=>{on[c]=i<3?"y":null;});
-  UI.pid=pid;UI.F={t:"visit",pid,d:TODAY,paper:!!paper,due,on,a,bpTaken:null,s:"",di:"",ev:{fall:null,meds:null,safety:null},safeNote:"",hearWhy:"",temp:"",items:[],extra:"",note:"",tried:false};UI.mode="visit";}
+  UI.pid=pid;UI.F={t:"visit",pid,d:TODAY,paper:!!paper,due,on,a,bpTaken:null,s:"",di:"",ev:{fall:null,meds:null,safety:null},safeNote:"",hearWhy:"",temp:"",items:[],extra:"",note:"",con:null,conWhy:[],msg:null,pulse:null,tried:false};UI.mode="visit";}
 function chkMissing(c,a){return CHK[c].items.map((x,i)=>i).filter(i=>asked(c,a,i)&&(a[i]==null||a[i]==="")&&!(c==="dm"&&i===6&&a.nk==="y"));}
 /* The diabetes risk test as the volunteer sees it. Answers 5 and 6 are height and weight, which the app scores against the chart. */
 function dmItems(F,p,miss){const a=F.a.dm,C=CHK.dm;let h="";
@@ -656,13 +657,14 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
   else h+="<p class='muted'>"+fmtD(TODAY)+(first?". First visit.":". Last visit "+fmtD(lastVisit(p.id).d)+".")+" Measure, observe and record. The app flags what needs to be seen for the coordinator, the CHW or the clinic. Do not interpret a result or advise on medicines.</p>";
   if(T)h+='<div class="note bad">Some answers are missing. They are marked in red.</div>';
   const EL=F.paper?null:(p.lang||"en");if(EL&&EL!==userLang())h+='<div class="note">'+esc(p.name)+" prefers "+LANGN[EL]+". Questions to read aloud are shown in "+LANGN[EL]+", with your language underneath.</div>";
+  h+=conCard(F,p,T);if(needCon(p)&&F.con!=="y")return h+(F.con==="n"?'<div class="row"><button class="pri" data-act="savevisit">Save</button><button data-act="cancel">Cancel</button></div>':"");
   if(F.extra){F.on[F.extra]="y";F.extra="";}
   const s=+F.s,d=+F.di,bpn=volBpNote(F),U=visitUrgent(F);
   h+='<div class="card"><h3>Every visit</h3>'+q("Did you take the blood pressure?",seg("bpTaken",YN,F.bpTaken)+(F.bpTaken==="y"?'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="vbpn">'+bpn+"</div>":""),T&&(!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))),"Seated, after five minutes of rest. Enter the reading exactly as the cuff shows it.")
     +(SAYL.l=EL,"")+q(first?"Has the person fallen in the past month?":"Has the person fallen since your last visit?",seg("ev.fall",YN,F.ev.fall),T&&!U&&!F.ev.fall)
     +q("Has the person run out of any medicine, or not refilled one?",seg("ev.meds",YN,F.ev.meds),T&&!U&&!F.ev.meds)+(SAYL.l=null,"")
     +q("Did anything today raise a safety concern?",seg("ev.safety",YN,F.ev.safety)+(F.ev.safety==="y"?'<div class="note bad"><b>Stay with the person and call the coordinator today.</b> If there is immediate danger, call 911. For thoughts of suicide, the 988 Suicide and Crisis Lifeline answers calls and texts at 988. Draft protocol, for clinical review.</div><textarea data-n="safeNote" placeholder="What you saw or heard, and what you did">'+esc(F.safeNote)+"</textarea>":""),T&&((!U&&!F.ev.safety)||(F.ev.safety==="y"&&!F.safeNote.trim())),"Talk of self-harm, harm from another person, or immediate danger in the home.")+"</div>";
-  h+='<div id="vurg" class="note bad"'+(U?"":" hidden")+"><b>Save the visit now and make the call.</b> The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.</div>"+'<div id="vrest"'+(U?" hidden":"")+">";
+  h+='<div id="vurg" class="note bad"'+(U?"":" hidden")+"><b>Save the visit now and make the call.</b> The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.</div>"+'<div id="vrest"'+(U?" hidden":"")+">"+msgCard(F,p,T,U)+pulseCard(F,p,T,U);
   const other=CHKS.filter(c=>!F.due.includes(c)&&F.on[c]!=="y");
   for(const c of F.due.concat(CHKS.filter(c=>!F.due.includes(c)&&F.on[c]==="y"))){const C=CHK[c],a=F.a[c],on=F.on[c],isDue=F.due.includes(c),miss=T&&on==="y"?chkMissing(c,a):[];
     h+='<div class="card"><p class="step">'+(isDue?"Due at this visit":"Added today")+"</p><h2>"+C.n+"</h2><p class='small muted'>"+C.when+". Source: "+C.src+". "+C.items.length+" items.</p>"+q("Do this check today?",seg("on."+c,[["y","Yes"],["n","Not today"]],on),T&&!on,on==="n"?"It stays on the list for the next visit.":"");
@@ -675,13 +677,14 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
   h+="</div>";
   h+='<div class="card">'+q("Items left in the home today",multi("items",VITEMS.map(i=>[i,i]),F.items),false,"Leave blank if none.")+q("Note (optional)",'<textarea data-n="note" placeholder="Anything the coordinator should know">'+esc(F.note)+"</textarea>")+'</div><div class="row"><button class="pri" data-act="savevisit">Save the visit</button><button data-act="cancel">Cancel</button></div>';
   return h;}
-function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di,U=visitUrgent(F);let bad=(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))||(!U&&(!F.ev.fall||!F.ev.meds||!F.ev.safety))||(F.ev.safety==="y"&&!F.safeNote.trim());
+function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di,U=visitUrgent(F);if(conSave(F,p))return;const NC=needCon(p),PQ=pulseAt(F.paper?(F.d||TODAY):TODAY);let bad=(!U&&!F.paper&&((!p.msg&&!F.msg)||(PQ&&F.pulse==null)))||(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))||(!U&&(!F.ev.fall||!F.ev.meds||!F.ev.safety))||(F.ev.safety==="y"&&!F.safeNote.trim());
   if(!U)for(const c of CHKS){if(F.due.includes(c)&&!F.on[c])bad=true;if(F.on[c]==="y"&&chkMissing(c,F.a[c]).length)bad=true;}
   if(bad){F.tried=true;return render();}
   const v={id:uid("v"),p:p.id,vol:F.paper?p.vol:UI.who,d:F.paper?F.d:TODAY,paper:F.paper,by:F.paper?UI.who:null,bp:F.bpTaken==="y"?{s,di:d}:null,ev:{...F.ev},safeNote:F.safeNote.trim(),hearWhy:F.hearWhy.trim(),temp:F.temp,checks:{},items:F.items.slice(),note:F.note.trim()};
   for(const c of CHKS)if(F.on[c]==="y"&&!(U&&chkMissing(c,F.a[c]).length)){v.checks[c]={};CHK[c].items.forEach((x,i)=>{if(asked(c,F.a[c],i))v.checks[c][i]=F.a[c][i];});}
   if(v.checks.dm){const a=v.checks.dm;a.sex=p.sex;if(F.a.dm.nk==="y"){a.nk="y";delete a[6];}if(a[0]==="n")a.score=dmScore(p.age,p.sex,a).score;}
   if(U){v.urgent=U;v.aside=F.due.filter(c=>!v.checks[c]);}
+  if(NC)p.con={a:"y",d:v.d};if(!p.msg&&F.msg)p.msg={a:F.msg,d:v.d};if(PQ&&F.pulse!=null)v.pulse={id:PQ.id,a:F.pulse==="na"?"na":+F.pulse};
   addVisit(v);S.v.sort((a,b)=>cmp(a.d,b.d));IX.vp[p.id].sort((a,b)=>cmp(a.d,b.d));for(const it of v.items)S.item.push({id:uid("i"),p:p.id,d:v.d,item:it,by:v.vol});
   const r=raiseFlags(v),names=a=>a.map(f=>VMSG[f.type]).join("; "),L=[(F.paper?"Paper form entered for ":"Visit saved for ")+p.name+(F.paper?" (visit of "+fmtD(v.d)+" by "+IX.w[v.vol].name+").":".")];
   const urg=r.made.filter(f=>f.urg&&f.to!=="chw"),uh=r.made.filter(f=>f.urg&&f.to==="chw"),hw=r.made.filter(f=>!f.urg&&f.to==="chw"),hwN=f=>IX.w[f.chw].name;
@@ -700,7 +703,7 @@ function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di,U=visitUrgent(F);
   UI.F=null;UI.mode="elder";render();}
 function vVResults(){const w=me(),el=myElders(w.id),ids=new Set(el.map(p=>p.id)),ms=months().slice(-6),V=S.v.filter(v=>v.vol===w.id),fl=S.flag.filter(f=>f.by===w.id),mt=S.mt.filter(m=>m.cg===w.cg);
   let h="<h1>My results</h1>"+'<div class="grid">'+stat("Visits made",V.length)+stat("Flagged by me",fl.length,fl.filter(f=>f.status==="done").length+" closed")+stat("Care Group meetings attended",mt.filter(m=>m.att.includes(w.id)).length+" of "+mt.length)+"</div>";
-  h+='<div class="card"><h3>Elders visited each month</h3><div class="tblwrap"><table>'+barHead+ms.map(m=>{const en=el.filter(p=>p.enr&&p.enr.slice(0,7)<=m);return bar(fmtYM(m)+(m===TODAY.slice(0,7)?" (in progress)":""),en.filter(p=>visitedIn(p.id,m)).length,en.length,90);}).join("")+"</table></div><p class='small muted'>The mark shows the target of 90%.</p></div>";
+  h+='<div class="card"><h3>Elders visited each month</h3><div class="tblwrap"><table>'+barHead+ms.map(m=>{const en=el.filter(p=>inMonth(p,m));return bar(fmtYM(m)+(m===TODAY.slice(0,7)?" (in progress)":""),en.filter(p=>visitedIn(p.id,m)).length,en.length,90);}).join("")+"</table></div><p class='small muted'>The mark shows the target of 90%.</p></div>";
   const ck={};for(const v of V)for(const c in v.checks)ck[c]=(ck[c]||0)+1;
   h+='<div class="card"><h3>Checks done</h3>'+tbl(["Check","#Done"],CHKS.map(c=>"<tr><td>"+CHK[c].n+"</td><td class='n'>"+(ck[c]||0)+"</td></tr>"))+"</div>";return h;}
 
@@ -716,7 +719,7 @@ function vCFlags(){const allOpen=S.flag.filter(f=>f.to==="coord"&&f.status==="op
   if(batch.length)h+='<div class="card"><h3>Vision and hearing: list for the monthly Care Group meeting ('+batch.length+")</h3><p class='small muted'>Not urgent. Go through the list with the volunteers at the meeting and record what was decided for each person.</p>"+tbl(["Care Group","Elder","Flagged","What was decided"],batch.map(f=>{const p=IX.p[f.p];return"<tr><td>"+cgOf(p)+"</td><td>"+pLink(p)+'<div class="small muted">'+esc(IX.w[f.by].name)+", "+fmtD(f.d)+"</div></td><td class='small'><b>"+(f.type==="vision"?"Vision":"Hearing")+".</b> "+esc(flagDetail(f))+'</td><td><select id="ca_'+f.id+'"><option value="">Choose</option>'+[CACT[2],CACT[3],CACT[4]].map(x=>"<option>"+x+"</option>").join("")+'</select> <button data-act="cflag" data-id="'+f.id+'">Record</button></td></tr>';}))+"</div>";
   if(copies.length)h+='<div class="card"><h3>With a CHW: copies for you ('+copies.length+")</h3><p class='small muted'>Blood pressure and mood flags for elders in an episode go to the CHW who is visiting them. You see them here and need not act unless the CHW asks.</p>"+tbl(["Elder","Flag","With"],copies.map(f=>{const p=IX.p[f.p];return"<tr><td>"+pLink(p)+'<div class="small muted">'+esc(IX.w[f.by].name)+", "+fmtD(f.d)+"</div></td><td class='small'>"+(f.urg?"<b>Urgent.</b> ":"")+esc(FLAGS[f.type][0])+(f.detail?". "+esc(flagDetail(f)):"")+"</td><td>"+esc(IX.w[f.chw].name)+"</td></tr>";}))+"</div>";
   if(!allOpen.length)h+='<div class="note">No flag is waiting for you.</div>';return h;}
-function cgStats(cg){const ym=TODAY.slice(0,7),vols=S.w.filter(w=>w.role==="vol"&&w.cg===cg),el=S.p.filter(p=>cgOf(p)===cg&&p.enr<=TODAY),mt=S.mt.filter(m=>m.cg===cg),fl=S.flag.filter(f=>cgOf(IX.p[f.p])===cg&&f.type!=="vax");
+function cgStats(cg){const ym=TODAY.slice(0,7),vols=S.w.filter(w=>w.role==="vol"&&w.cg===cg),el=S.p.filter(p=>cgOf(p)===cg&&p.enr<=TODAY&&inMonth(p,ym)),mt=S.mt.filter(m=>m.cg===cg),fl=S.flag.filter(f=>cgOf(IX.p[f.p])===cg&&f.type!=="vax");
   return{vols,el,vis:el.filter(p=>visitedIn(p.id,ym)).length,mt,att:mt.length?Math.round(100*sum(mt.map(m=>m.att.length))/(mt.length*vols.length)):0,fl,closed:fl.filter(f=>f.status==="done").length};}
 function vGroups(){const F=UI.F&&UI.F.t==="mt"?UI.F:(UI.F={t:"mt",cg:null,d:TODAY,module:"",att:[],restock:null,tried:false}),ym=TODAY.slice(0,7);
   let h="<h1>Care Groups</h1><p class='muted'>Each group meets for four hours a month: one module taught, the month's flags reviewed, supplies restocked.</p>"+noteHtml();
@@ -734,8 +737,8 @@ function vJobs(){const open=S.job.filter(j=>j.status==="open").sort((a,b)=>cmp(a
   if(open.length>10&&!UI.all)h+='<button data-act="all">Show all '+open.length+"</button>";return h;}
 function vCReports(){const ms=months(),ym=TODAY.slice(0,7),el=S.p.filter(p=>p.enr<=TODAY),vols=S.w.filter(w=>w.role==="vol"),F=S.flag;
   let h="<h1>Volunteer tier</h1><p class='muted'>Month "+(mIdx(TODAY)+1)+" of the program. Example data: every elder is fictitious.</p>";
-  h+='<div class="grid">'+stat("Elders enrolled",el.length)+stat("Volunteer visitors",vols.length,"about "+(el.length/vols.length).toFixed(1)+" elders each")+stat("Visited in "+MON[+ym.slice(5,7)-1],pct(el.filter(p=>visitedIn(p.id,ym)).length,el.length)+"%","month in progress")+stat("Flags open",F.filter(f=>f.status==="open").length)+"</div>";
-  h+='<h2 class="rep">1. Enrollment and visit coverage</h2><div class="card"><div class="tblwrap"><table>'+barHead.replace("Measure","Month: elders visited, of those enrolled")+ms.map(m=>{const en=S.p.filter(p=>p.enr&&p.enr.slice(0,7)<=m);return bar(fmtYM(m)+(m===ym?" (in progress)":""),en.filter(p=>visitedIn(p.id,m)).length,en.length,90);}).join("")+"</table></div><p class='small muted'>The mark shows the target of 90% of enrolled elders visited in the month.</p></div>";
+  h+='<div class="grid">'+stat("Elders enrolled",el.length,el.filter(p=>p.stop).length+" have stopped visits")+stat("Volunteer visitors",vols.length,"about "+(el.length/vols.length).toFixed(1)+" elders each")+stat("Visited in "+MON[+ym.slice(5,7)-1],pct(el.filter(p=>visitedIn(p.id,ym)).length,el.filter(p=>inMonth(p,ym)).length)+"%","month in progress")+stat("Flags open",F.filter(f=>f.status==="open").length)+"</div>";
+  h+='<h2 class="rep">1. Enrollment and visit coverage</h2><div class="card"><div class="tblwrap"><table>'+barHead.replace("Measure","Month: elders visited, of those enrolled")+ms.map(m=>{const en=S.p.filter(p=>inMonth(p,m));return bar(fmtYM(m)+(m===ym?" (in progress)":""),en.filter(p=>visitedIn(p.id,m)).length,en.length,90);}).join("")+"</table></div><p class='small muted'>The mark shows the target of 90% of enrolled elders visited in the month.</p></div>";
   const bpv=S.v.filter(v=>v.bp),twice=new Set(F.filter(f=>f.type==="bp").map(f=>f.p)),lastHi=el.filter(p=>{const l=lastVisit(p.id);return l&&above(l.bp,CFG.bp.report);});
   h+='<h2 class="rep">2. Blood pressure checks</h2><div class="card"><div class="tblwrap"><table>'+barHead+bar("Visits with a blood pressure reading",bpv.length,S.v.length)+bar("Elders flagged for readings above the line",twice.size,el.length,0,"Two visits in a row at or above "+CFG.bp.report.join("/")+", or one at or above "+CFG.bp.now.join("/"))+bar("Elders whose latest reading is above the line",lastHi.length,el.length)+"</table></div></div>";
   h+='<h2 class="rep">3. Checks done</h2><div class="card">'+tbl(["Check","#Done","#With something flagged","#%"],CHKS.map(c=>{const d=S.v.filter(v=>v.checks[c]),t={heat:["heat","heatsafe"],vis:["vision"],hear:["hearing"]}[c]||[c],pos=d.filter(v=>F.some(f=>f.v===v.id&&t.includes(f.type))).length;return"<tr><td>"+CHK[c].n+'<div class="small muted">'+CHK[c].when+"</div></td><td class='n'>"+d.length+"</td><td class='n'>"+pos+"</td><td class='n'>"+(d.length?pct(pos,d.length)+"%":"")+"</td></tr>";}))+"<p class='small muted'>A check is not counted as flagged if its flag was held back because an earlier one was still open.</p></div>";
@@ -748,7 +751,7 @@ function vCReports(){const ms=months(),ym=TODAY.slice(0,7),el=S.p.filter(p=>p.en
   const ik={};for(const i of S.item.filter(i=>i.by&&IX.w[i.by].role==="vol"))ik[i.item]=(ik[i.item]||0)+1;
   h+='<h2 class="rep">6. Items left in homes by volunteers</h2><div class="card">'+(Object.keys(ik).length?tbl(["Item","#Number"],Object.entries(ik).sort((a,b)=>b[1]-a[1]).map(([k,n])=>"<tr><td>"+esc(k)+"</td><td class='n'>"+n+"</td></tr>")):'<p class="muted">None recorded yet.</p>')+"</div>";
   h+='<h2 class="rep">7. Care Groups compared</h2><div class="card"><div class="tblwrap"><table><tr><th>Care Group</th><th>Measure</th><th class="n">Number</th><th class="n">Out of</th><th class="n">%</th><th></th></tr>'+[1,2,3].map(cg=>{const s=cgStats(cg),r=(l,n,d,t)=>bar(l,n,d,t).replace("<tr><td>","<td>");return'<tr><td rowspan="3"><b>Care Group '+cg+"</b><div class='small muted'>"+esc(COMM(cg).n)+"</div></td>"+r("Elders visited this month",s.vis,s.el.length,90)+"<tr>"+r("Meeting attendance, all meetings",sum(s.mt.map(m=>m.att.length)),s.mt.length*s.vols.length,80)+"<tr>"+r("Flags closed",s.closed,s.fl.length)+"";}).join("")+"</table></div><p class='small muted'>Quality checklists for home visits arrive in a later build.</p></div>";
-  return h;}
+  return h+conRep(8)+pulseRep(9);}
 const goesTo=k=>FLAGS[k][1]==="clinic"?"Clinic":TOCHW.includes(k)?"Coordinator, or the CHW during an episode":"Coordinator";
 /* Clinic: diabetes risk scores at or above the line, as one table. */
 function dmCard(){const g=S.flag.filter(f=>f.type==="dm"&&f.status==="open");if(!g.length)return"";
@@ -785,10 +788,10 @@ function vForm(){const k=UI.form,B=CFG.bp,isV=k==="visit",C=isV?null:CHK[k],FL=U
   let h='<div class="noprint row"><button class="link" data-act="back">‹ Back</button><button class="pri" data-act="print">Print</button><span class="small muted">Language of the form:</span><div class="seg">'+[["en","English"],["es","Español"],["both","English and Spanish"]].map(o=>'<button class="'+(FL===o[0]?"on":"")+'" data-act="flang" data-v="'+o[0]+'">'+o[1]+"</button>").join("")+'</div></div><div class="sheet'+(FL==="both"?" both":"")+'">'+(FL!=="en"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos.</p>':"");
   h+='<div class="shead"><b class="notr">SILVER Register: New Mexico</b>'+S2(isV?"Every visit":C.n)+'</div><div class="slines">'+["Elder","Date","Volunteer","Community"].map(x=>"<span>"+S2(x)+"</span>").join("")+"</div>";
   const urgBox=t=>'<div class="surg">'+t+"</div>",P=t=>"<p class='small'>"+S2(t)+"</p>";
-  if(isV){h+='<ol class="sq"><li>'+S2("Blood pressure, seated, after five minutes of rest:")+' <span class="blank"></span> / <span class="blank"></span> '+bx("Not taken")+"</li>"
+  if(isV){h+=formFirst()+'<ol class="sq"><li>'+S2("Blood pressure, seated, after five minutes of rest:")+' <span class="blank"></span> / <span class="blank"></span> '+bx("Not taken")+"</li>"
       +"<li>"+S2("Has the person fallen since your last visit?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("At a first visit, ask: Has the person fallen in the past month?")+"</div></li><li>"+S2("Has the person run out of any medicine, or not refilled one?")+" "+bx("Yes")+bx("No")+"</li>"
       +"<li>"+S2("Did anything today raise a safety concern?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("Talk of self-harm, harm from another person, or immediate danger in the home. What you saw or heard:")+'</div><div class="sbox"></div></li>'
-      +"<li>"+S2("Items left in the home today:")+" "+VITEMS.map(bx).join("")+"</li></ol>";
+      +"<li>"+S2("Items left in the home today:")+" "+VITEMS.map(bx).join("")+"</li></ol>"+formPulse();
     h+=urgBox(S2("Call the same day. Call the coordinator, or the CHW if one is visiting the person, before you leave or as soon as you can, if: the reading is "+B.now[0]+" or more on top or "+B.now[1]+" or more underneath; there is a safety concern (immediate danger: 911; thoughts of suicide: 988); or any answer marked ⚠ on another form calls for it."))
       +P("A reading of "+B.report.join("/")+" or more is written on the wall log. The coordinator enters this form, and the app counts the readings and flags two in a row.");}
   else if(k==="dm"){h+=P(C.src+".")+"<ol class='sq'>"
@@ -806,6 +809,117 @@ function vForm(){const k=UI.form,B=CFG.bp,isV=k==="visit",C=isV?null:CHK[k],FL=U
     if(notes[k])h+=urgBox(S2(notes[k]));}
   h+='<p class="sfoot">'+S2("Example form for the New Mexico demonstration. Wording and urgent lines are drafts, for clinical review. Give the form to the coordinator.")+"</p></div>";
   return h;}
+/* ---------- agreement to visits, stopping and resuming visits, phone messages, and the pulse survey (build NM 0.8) ----------
+   Carried over from the CMD Register and adapted for visits to older adults.
+   - At a first visit the person is asked, before any measurement, whether monthly visits are welcome. A No is recorded with any reasons given, and nothing else is asked.
+   - A volunteer or the coordinator can record that a person wants no more visits, and reverse it later. A person whose visits are stopped is not on any due list.
+   - Each person is asked once whether the program may send occasional phone messages. This example version sends none.
+   - The administrator can put one question, with three or four answers, to every elder for a set number of days: the pulse survey.
+   None of these is asked at a visit with an urgent finding. */
+const STOPWHY=["Does not feel the need for visits","Does not want visitors in the home","Would like a different volunteer","Family prefers no visits","Moving away, or away for a long time","Health has changed","Gave no reason"];
+S.pulse=[];
+const pulseAt=d=>S.pulse.filter(x=>x.from<=d&&x.to>=d).pop()||null,pulseNow=()=>pulseAt(TODAY);
+const needCon=p=>!p.con;
+/* Counted as enrolled in a month unless visits had stopped by then and no visit was made in it. */
+const inMonth=(p,m)=>!!p.enr&&p.enr.slice(0,7)<=m&&!(p.stop&&p.stop.d.slice(0,7)<=m&&!visitedIn(p.id,m));
+
+/* Example data. Its own random series, so the rest of the example is unchanged. */
+function agreeBuild(){const R=rng(5527),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pk=a=>a[Math.floor(R()*a.length)];
+  S.pulse.push({id:"q1",q:{en:"In the past month, how often did you talk with a friend or relative?",es:"En el último mes, ¿con qué frecuencia habló con un amigo o familiar?"},
+      opts:[{en:"Most days",es:"Casi todos los días"},{en:"About once a week",es:"Como una vez por semana"},{en:"Less than once a week",es:"Menos de una vez por semana"}],from:addD(CFG.start,120),to:addD(CFG.start,150),by:"adm"},
+    {id:"q2",q:{en:"How easy is it for you to get to the clinic when you need to?",es:"¿Qué tan fácil le resulta llegar a la clínica cuando lo necesita?"},
+      opts:[{en:"Easy",es:"Fácil"},{en:"Some difficulty",es:"Con alguna dificultad"},{en:"Very difficult",es:"Muy difícil"},{en:"I have not needed to go",es:"No he necesitado ir"}],from:addD(TODAY,-18),to:addD(TODAY,12),by:"adm"});
+  const W={q1:[.52,.3,.18],q2:[.5,.26,.1,.14]};
+  for(const p of S.p){const vs=visitsOf(p.id);if(!vs.length)continue;
+    p.con={a:"y",d:vs[0].d};
+    if(R()<.86)p.msg={a:R()<.78?"y":"n",d:vs[0].d};
+    for(let i=1;i<vs.length;i++)if(diff(vs[i].d,vs[i-1].d)>45&&R()<.04){p.stopLog=[{d:addD(vs[i-1].d,ri(2,9)),why:[pk([STOPWHY[4],STOPWHY[5]])],by:p.vol,res:addD(vs[i].d,-ri(1,6)),resBy:"co1"}];break;}
+    if(!openEp(p.id)&&vs.length>=2&&R()<.03){const l=vs[vs.length-1].d,a=pk(STOPWHY),b=pk(STOPWHY.slice(0,4));
+      p.stop={d:addD(l,Math.min(diff(TODAY,l),ri(0,9))),why:a!==STOPWHY[6]&&b!==a&&R()<.25?[a,b]:[a],by:R()<.7?p.vol:"co1"};}}
+  for(const v of S.v){const q=pulseAt(v.d);if(!q)continue;if(R()<.06){v.pulse={id:q.id,a:"na"};continue;}const w=W[q.id];let u=R(),k=0;while(k<w.length-1&&u>w[k]){u-=w[k];k++;}v.pulse={id:q.id,a:k};}
+}
+/* Three people newly on a volunteer's list, one in each community, so that a first visit can be seen: the agreement question and the first-visit wording.
+   Added after the survey's example data is made, which depends on how many people are listed. */
+function agreeNew(){
+  [["v1","Delfina Maestas","F",78],["v13","Leroy Quintana","M",71],["v25","Ruth Thompson","F",66]].forEach(([vol,name,sex,age],i)=>{const w=IX.w[vol],pl=PLACES.filter(x=>x.cg===w.cg)[i%2],sn=name.split(" ")[1];
+    const p={id:"p"+(S.p.length+1),hh:"hn"+(i+1),name,sort:sn+" "+name.split(" ")[0]+S.p.length,sex,age,dob:addD(TODAY,-(age*365.25+100+i*40)),mrn:"VA"+(900101+i),place:pl.n,comm:pl.c,cg:w.cg,vol,phone:"575-555-019"+i,bp:[],_s:140,_d:84,enr:addD(TODAY,-(3+i))};
+    S.p.push(p);IX.p[p.id]=p;});TRN=null;}
+
+/* ---------- the visit ---------- */
+function conCard(F,p,T){if(!needCon(p))return"";SAYL.l=F.paper?null:(p.lang||"en");
+  let h='<div class="card"><p class="step">'+(F.paper?"First visit: as marked on the form":"First visit: ask this before anything else")+"</p><p><b>"+sayT("I would like to visit you once a month. At each visit I check your blood pressure and ask a few questions. You can stop the visits at any time.")+"</b></p>"
+    +q("Are monthly visits welcome?",seg("con",YN,F.con),T&&!F.con);SAYL.l=null;
+  if(F.con==="n")h+='<div class="note">Thank the person. No measurement is taken and no other question is asked.</div>'+q("Reasons, if the person gave any",multi("conWhy",STOPWHY.map(x=>[x,x]),F.conWhy),T&&!F.conWhy.length,"Tap each that applies. Do not press for a reason.");
+  return h+"</div>";}
+function msgCard(F,p,T,U){if(p.msg)return"";SAYL.l=F.paper?null:(p.lang||"en");
+  const h='<div class="card"><h3>Phone messages</h3>'+q("Do you agree to receive occasional phone messages from the program?",seg("msg",YN,F.msg),T&&!U&&!F.paper&&!F.msg,"For example, a reminder of a visit. Asked once. This example version sends no messages.")+"</div>";SAYL.l=null;return h;}
+/* A question written by the administrator is shown as written: in the elder's language, with the user's language beneath when the two differ. */
+const two=(o,L1,L2)=>esc(o[L1]||o.en)+(L2&&L2!==L1&&(o[L2]||o.en)!==(o[L1]||o.en)?'<span class="saytr">'+esc(o[L2]||o.en)+"</span>":"");
+function pulseCard(F,p,T,U){const P=pulseAt(F.paper?(F.d||TODAY):TODAY);if(!P)return"";const L2=userLang(),L1=F.paper?L2:(p.lang||"en");
+  return'<div class="card"><h3>A question from the program</h3><div class="q'+(T&&!U&&!F.paper&&F.pulse==null?" miss":"")+'"><label class="t notr">'+two(P.q,L1,L2)+'</label><p class="small muted">Read the question and the answers aloud. Tap the answer given.</p><div class="seg">'
+    +P.opts.map((o,i)=>'<button class="notr'+(String(F.pulse)===String(i)?" on":"")+'" data-set="pulse" data-v="'+i+'">'+two(o,L1,L2)+"</button>").join("")+'<button data-set="pulse" data-v="na" class="'+(F.pulse==="na"?"on":"")+'">No answer</button></div></div></div>';}
+/* A No to monthly visits at a first visit: recorded, and nothing else is saved. Returns true when it has dealt with the save. */
+function conSave(F,p){if(!needCon(p)||F.con==="y")return false;const d=F.paper?F.d:TODAY;
+  if(F.con!=="n"||!F.conWhy.length||(F.paper&&(!F.d||F.d>TODAY))){F.tried=true;render();return true;}
+  p.con={a:"n",d};p.stop={d,why:F.conWhy.slice(),by:UI.who,first:true};
+  UI.note=[p.name+" does not want visits. Recorded, with the reasons given. No visit is due, and the coordinator can see this."];UI.F=null;UI.mode="elder";render();return true;}
+
+/* ---------- the elder's page ---------- */
+function conBlock(p,w){const can=w.role==="coord"||(w.role==="vol"&&p.vol===w.id);
+  let h='<div class="card"><dl class="kv"><dt>Monthly visits</dt><dd>'+(p.stop?"Stopped on "+fmtD(p.stop.d):p.con?"Agreed on "+fmtD(p.con.d):"Not yet asked")+"</dd><dt>Phone messages</dt><dd>"+(p.msg?(p.msg.a==="y"?"Agreed on ":"Does not agree, asked on ")+fmtD(p.msg.d):"Not yet asked")+"</dd></dl>";
+  if(can)h+='<div class="row small"><span class="muted">Agrees to phone messages:</span><div class="seg">'+YN.map(o=>'<button class="'+(p.msg&&p.msg.a===o[0]?"on":"")+'" data-act="msgset" data-id="'+p.id+'" data-v="'+o[0]+'">'+o[1]+"</button>").join("")+"</div></div>";
+  if(p.stop)h+='<div class="note warn"><b>Visits stopped on '+fmtD(p.stop.d)+".</b> "+(p.stop.first?"<span>The person said No at the first visit.</span> ":"")+"<span>Recorded by "+esc(IX.w[p.stop.by].name)+".</span> <span>Reasons:</span> "+p.stop.why.map(x=>"<span>"+esc(x)+"</span>").join("; ")+". "+(p.stop.note?'<span class="notr">'+esc(p.stop.note)+"</span> ":"")+"<span>No visit is due.</span></div>"+(can?'<div class="row"><button data-act="resume" data-id="'+p.id+'">Resume visits</button></div><p class="small muted">Only when the person has asked for visits again.</p>':"");
+  else if(can)h+='<div class="row"><button data-act="stopv" data-id="'+p.id+'">Stop visits</button></div><p class="small muted">When the person says they want no more visits. It can be reversed.</p>';
+  if(p.stopLog)h+='<p class="small muted"><span>Earlier:</span> '+p.stopLog.map(x=>"<span>stopped on "+fmtD(x.d)+", resumed on "+fmtD(x.res)+"</span>").join("; ")+".</p>";
+  return h+"</div>";}
+function vStop(){const F=UI.F,p=IX.p[F.pid],T=F.tried;
+  return'<button class="link" data-act="cancel">‹ Cancel</button><h1>Stop visits: '+esc(p.name)+"</h1><p class='muted'>For a person who has said they want no more visits. Nothing is deleted, and visits can be resumed if the person asks.</p>"
+    +'<div class="card">'+q("Reasons, if the person gave any",multi("why",STOPWHY.map(x=>[x,x]),F.why),T&&!F.why.length,"Tap each that applies. Do not press for a reason.")+q("Note (optional)",'<textarea data-n="note" placeholder="Anything the coordinator should know">'+esc(F.note)+"</textarea>")+"</div>"
+    +'<div class="row"><button class="pri" data-act="stopsave">Stop visits</button><button data-act="cancel">Cancel</button></div>';}
+
+/* ---------- reports ---------- */
+function conRep(n){const w=me(),el=S.p.filter(p=>p.enr&&p.enr<=TODAY),asked=el.filter(p=>p.con),st=el.filter(p=>p.stop),ms=el.filter(p=>p.msg),log=el.filter(p=>p.stopLog),rk={};
+  for(const p of st)for(const r of p.stop.why)rk[r]=(rk[r]||0)+1;
+  let h='<h2 class="rep">'+n+'. Agreement to visits and to phone messages</h2><div class="card"><div class="tblwrap"><table>'+barHead
+    +bar("Said Yes to monthly visits when first asked",asked.filter(p=>p.con.a==="y").length,asked.length,0,(el.length-asked.length)+" not yet asked: the first visit has not been made")
+    +bar("Visits stopped at the person's request",st.length,el.length,0,st.filter(p=>p.stop.first).length+" at the first visit")
+    +bar("Agreed to phone messages",ms.filter(p=>p.msg.a==="y").length,ms.length,0,(el.length-ms.length)+" not yet asked")+"</table></div>"
+    +"<p class='small'>"+log.length+" people stopped visits earlier and have resumed them.</p></div>";
+  if(st.length)h+='<div class="card"><h3>Reasons given for stopping</h3>'+tbl(["Reason","#People"],STOPWHY.filter(r=>rk[r]).sort((a,b)=>rk[b]-rk[a]).map(r=>"<tr><td>"+r+"</td><td class='n'>"+rk[r]+"</td></tr>"))+"<p class='small muted'>A person may give more than one reason.</p></div>";
+  if(st.length&&w.role==="coord")h+='<div class="card"><h3>People whose visits are stopped</h3>'+tbl(["Elder","Care Group","Stopped","Reasons"],st.slice().sort((a,b)=>cmp(b.stop.d,a.stop.d)).map(p=>"<tr><td>"+pLink(p)+'<div class="small muted">'+esc(p.vol?IX.w[p.vol].name:"")+"</div></td><td>"+p.cg+"</td><td>"+fmtD(p.stop.d)+"</td><td class='small'>"+p.stop.why.map(x=>x===STOPWHY[2]?"<b>"+x+"</b>":"<span>"+x+"</span>").join("; ")+"</td></tr>"))+"<p class='small muted'>A person who would like a different volunteer can be offered one.</p></div>";
+  return h;}
+const pulseTxt=o=>o[userLang()]||o.en;
+function pulseTable(P){const vs=S.v.filter(v=>v.pulse&&v.pulse.id===P.id),ans=vs.filter(v=>v.pulse.a!=="na");
+  return'<div class="tblwrap"><table>'+barHead.replace("Measure","Answer")+P.opts.map((o,i)=>bar(pulseTxt(o),ans.filter(v=>v.pulse.a===i).length,ans.length).replace("<td>",'<td class="notr">')).join("")+"</table></div><p class='small muted'>Asked at "+vs.length+" visits. "+(vs.length-ans.length)+" gave no answer.</p>";}
+const pulseHead=P=>'<p class="notr"><b>'+esc(pulseTxt(P.q))+"</b></p><p class='small muted'>Asked from "+fmtD(P.from)+" to "+fmtD(P.to)+(P.to>=TODAY&&P.from<=TODAY?" (being asked now).":".")+"</p>";
+function pulseRep(n){const P=pulseNow()||S.pulse[S.pulse.length-1];
+  return'<h2 class="rep">'+n+'. Pulse survey</h2><div class="card">'+(P?pulseHead(P)+pulseTable(P):'<p class="muted">No question has been asked yet.</p>')+"<p class='small muted'>One question, set by the administrator, asked at every visit for a set number of days. It is not asked at a visit with an urgent finding.</p></div>";}
+function vPulse(){const F=UI.F&&UI.F.t==="pulse"?UI.F:(UI.F={t:"pulse",en:"",es:"",o:[0,1,2,3].map(()=>({en:"",es:""})),days:"30",tried:false}),T=F.tried,P=pulseNow(),past=S.pulse.filter(x=>x!==P).reverse();
+  let h="<h1>Pulse survey</h1><p class='muted'>One question, with three or four answers, asked of every elder at the monthly visit for a set number of days.</p>"+noteHtml();
+  h+='<div class="card"><h3>Being asked now</h3>'+(P?pulseHead(P)+pulseTable(P)+'<div class="row"><button data-act="pulseend">End this question today</button></div>':'<p class="muted">No question is being asked.</p>')+"</div>";
+  h+='<div class="card"><h3>Ask a new question</h3><div class="note">The volunteer who asks is in the room, so a question about the volunteer\'s own work will be answered kindly. Ask about services, needs and experiences instead. Write one question that asks one thing, in plain words.</div>'
+    +q("Question, in English",txt("en",F.en,"For example: How easy is it for you to get your medicines?"),T&&!F.en.trim())+q("The same question in Spanish",txt("es",F.es,""),false,"If left empty, people who prefer Spanish are asked in English.")
+    +[0,1,2,3].map(i=>q("Answer "+(i+1)+(i===3?" (optional)":""),'<div class="row">'+txt("o."+i+".en",F.o[i].en,"English","48%")+txt("o."+i+".es",F.o[i].es,"Spanish","48%")+"</div>",T&&i<3&&!F.o[i].en.trim())).join("")
+    +q("Days to ask it, from today",num("days",F.days,"days",96),T&&!(+F.days>=1&&+F.days<=120),"From 1 to 120. Thirty days reaches every elder once.")
+    +(P?"<p class='small muted'>Saving a new question ends the present one today.</p>":"")+'<div class="row"><button class="pri" data-act="pulsesave">Start asking this question</button></div></div>';
+  if(past.length)h+='<div class="card"><h3>Earlier questions</h3>'+past.map(x=>pulseHead(x)+pulseTable(x)).join("<hr>")+"</div>";
+  return h;}
+/* Printed on the "Every visit" form. */
+function formFirst(){return"<h3>"+S2("First visit only: ask this before anything else")+"</h3><ol class='sq'><li>"+S2("Are monthly visits welcome?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("If No, stop here and thank the person. Reasons, if the person gave any:")+" "+STOPWHY.map(bx).join("")+"</div></li><li>"+S2("Do you agree to receive occasional phone messages from the program?")+" "+bx("Yes")+bx("No")+"</li></ol><h3>"+S2("Every visit")+"</h3>";}
+function formPulse(){const P=pulseNow();if(!P)return"";const FL=UI.flang||userLang(),t2=o=>FL==="both"?esc(o.en)+(o.es&&o.es!==o.en?' <span class="saytr">'+esc(o.es)+"</span>":""):esc(o[FL]||o.en);
+  return"<p><b>"+S2("A question from the program, asked until "+fmtD(P.to)+":")+'</b> <span class="notr">'+t2(P.q)+"</span></p><p>"+P.opts.map(o=>'<span class="bxo notr"><span class="bx"></span><span>'+t2(o)+"</span></span>").join("")+bx("No answer")+"</p>";}
+
+XV.pulse=vPulse;XM.stop=vStop;
+Object.assign(XACT,{
+  stopv:d=>{UI.pid=d.id;UI.F={t:"stop",pid:d.id,why:[],note:"",tried:false};UI.mode="stop";render();},
+  stopsave:()=>{const F=UI.F,p=IX.p[F.pid];if(!F.why.length){F.tried=true;UI.keep=true;return render();}
+    p.stop={d:TODAY,why:F.why.slice(),by:UI.who,note:F.note.trim()};UI.note=["Visits stopped for "+p.name+". No visit is due. Visits can be resumed from this page."];UI.F=null;UI.mode="elder";render();},
+  resume:d=>{const p=IX.p[d.id];(p.stopLog=p.stopLog||[]).push({...p.stop,res:TODAY,resBy:UI.who});if(p.con&&p.con.a==="n")delete p.con;delete p.stop;UI.note=["Visits resumed for "+p.name+". The person is back on the list of visits due."];UI.keep=true;render();},
+  msgset:d=>{const p=IX.p[d.id];p.msg={a:d.v,d:TODAY};UI.note=["Saved: "+p.name+(d.v==="y"?" agrees to phone messages.":" does not agree to phone messages.")];UI.keep=true;render();},
+  pulseend:()=>{const P=pulseNow();if(P){P.to=addD(TODAY,-1);UI.note=["The question is no longer asked. Its answers are kept below."];}UI.keep=true;render();},
+  pulsesave:()=>{const F=UI.F,o=F.o.filter(x=>x.en.trim());if(!F.en.trim()||F.o.slice(0,3).some(x=>!x.en.trim())||!(+F.days>=1&&+F.days<=120)){F.tried=true;UI.keep=true;return render();}
+    const P=pulseNow();if(P)P.to=addD(TODAY,-1);S.pulse.push({id:"q"+(S.pulse.length+1),q:{en:F.en.trim(),es:F.es.trim()},opts:o.map(x=>({en:x.en.trim(),es:x.es.trim()})),from:TODAY,to:addD(TODAY,Math.round(+F.days)-1),by:UI.who});
+    UI.note=["The question will be asked at every visit until "+fmtD(addD(TODAY,Math.round(+F.days)-1))+"."];UI.F=null;render();}});
 /* ---------- map: the state outline, the interstates, and the three fictitious communities ---------- */
 /* The communities are placed in broad regions only. They mark no real town, county or tribal land, so the map has no county lines,
    no towns, no local roads and no link to a maps app. House positions come from their own random series, so no other example figure changes. */
@@ -1220,7 +1334,7 @@ Object.assign(XACT,{kopen:d=>{kStart(d.id);render();},kcancel:()=>{UI.F=null;UI.
    The sync screen describes how a real version would keep and protect the outbox; none of that is built, because it needs sign-in and secure storage. */
 CFG.sync={chase:7};   // days without contact after which the coordinator is shown a tablet to follow up
 const SY={off:new Set()};S.out=[];S.contact={};
-const SYNCK={savevisit:"Visit",doorsave:"Census door",ksave:"Survey interview",savework:"CHW visit",saveck:"Referral checklist",savehandoff:"Handoff note",savemt:"Care Group meeting",
+const SYNCK={savevisit:"Visit",doorsave:"Census door",ksave:"Survey interview",savework:"CHW visit",saveck:"Referral checklist",savehandoff:"Handoff note",savemt:"Care Group meeting",stopsave:"Visits stopped",resume:"Visits resumed",msgset:"Phone message answer",
   flagdone:"Flag closed",cflag:"Flag closed",hflag:"Flag closed",vaxdone:"Vaccine gap closed",dmdone:"Diabetes test result recorded",jobdone:"Work list job done",ack:"Safety concern acknowledged",review:"Plan decision",kcalled:"Survey call made"};
 const PEND=["flag","v","kcall","job","mt"];   // new records of these kinds stay on the tablet until it uploads
 const syncOn=who=>navigator.onLine&&!SY.off.has(who);
@@ -1301,7 +1415,7 @@ function tr(t,lang){if(!t||lang==="en"||!/[A-Za-z]/.test(t))return t;const D=lan
 function trSplit(t){const se=t.split(/(?<=[.?!])\s+(?=[A-Z0-9¿¡])/);if(se.length>1)return{parts:se,sep:" "};
   for(const x of[" · ","; "])if(t.includes(x))return{parts:t.split(x),sep:x};
   const m=t.match(/^([^:]{2,40}): (.+)$/);if(m)return{parts:[m[1],m[2]],sep:": "};
-  if(t.includes(", ")&&t.length<90)return{parts:t.split(", "),sep:", "};return null;}
+  if(t.includes(", ")&&(t.length<90||t.split(", ").every(x=>x.length<=48&&!/[.?!]$/.test(x))))return{parts:t.split(", "),sep:", "}; /* a longer text only when it is a list of short names */ return null;}
 /* Translates everything under el. data-lang on an element sets the language of what is inside it.
    data-say holds English text read aloud: it is shown in the element's language, with the user's language (or data-l2) beneath. */
 function translateTree(el){if(!el)return;const ul=userLang();
@@ -3074,7 +3188,112 @@ const ES={
 "The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.": "Las demás preguntas y las revisiones que tocan hoy pueden esperar. Lo que no se conteste queda en la lista para la próxima visita.",
 "In this example the position is made up: the device is not asked where it is.": "En este ejemplo la posición es inventada: no se le pregunta al dispositivo dónde está.",
 "They stay on the list for the next visit.": "Quedan en la lista para la próxima visita.",
-"Because of the urgent finding, the checks due today were set aside": "Por el hallazgo urgente, las revisiones que tocaban hoy se dejaron para después"
+"Because of the urgent finding, the checks due today were set aside": "Por el hallazgo urgente, las revisiones que tocaban hoy se dejaron para después",
+"Does not feel the need for visits": "No siente que necesite las visitas",
+"Does not want visitors in the home": "No quiere visitas en casa",
+"Would like a different volunteer": "Prefiere a otro voluntario",
+"Family prefers no visits": "La familia prefiere que no haya visitas",
+"Moving away, or away for a long time": "Se muda, o estará fuera por mucho tiempo",
+"Health has changed": "Su salud ha cambiado",
+"Gave no reason": "No dio ningún motivo",
+"I would like to visit you once a month. At each visit I check your blood pressure and ask a few questions. You can stop the visits at any time.": "Me gustaría visitarle una vez al mes. En cada visita le tomo la presión arterial y le hago unas preguntas. Usted puede suspender las visitas cuando quiera.",
+"Are monthly visits welcome?": "¿Le parece bien recibir visitas cada mes?",
+"First visit: ask this before anything else": "Primera visita: pregunte esto antes que nada",
+"First visit: as marked on the form": "Primera visita: como se marcó en el formulario",
+"Thank the person. No measurement is taken and no other question is asked.": "Dé las gracias a la persona. No se toma ninguna medida ni se hace ninguna otra pregunta.",
+"Reasons, if the person gave any": "Motivos, si la persona dio alguno",
+"Tap each that applies. Do not press for a reason.": "Toque cada uno que corresponda. No insista en que dé un motivo.",
+"Phone messages": "Mensajes por teléfono",
+"Do you agree to receive occasional phone messages from the program?": "¿Está de acuerdo en recibir de vez en cuando mensajes del programa por teléfono?",
+"For example, a reminder of a visit. Asked once. This example version sends no messages.": "Por ejemplo, un recordatorio de una visita. Se pregunta una sola vez. Esta versión de ejemplo no envía mensajes.",
+"A question from the program": "Una pregunta del programa",
+"Read the question and the answers aloud. Tap the answer given.": "Lea en voz alta la pregunta y las respuestas. Toque la respuesta que le den.",
+"No answer": "Sin respuesta",
+"{0} does not want visits. Recorded, with the reasons given. No visit is due, and the coordinator can see this.": "{0} no quiere visitas. Quedó anotado, con los motivos que dio. No toca ninguna visita, y el coordinador puede verlo.",
+"Monthly visits": "Visitas mensuales",
+"Stopped on {0}": "Suspendidas el {0}",
+"Agreed on {0}": "Aceptó el {0}",
+"Not yet asked": "Aún no se ha preguntado",
+"Does not agree, asked on {0}": "No acepta; se preguntó el {0}",
+"Agrees to phone messages:": "Acepta mensajes por teléfono:",
+"Visits stopped on {0}.": "Visitas suspendidas el {0}.",
+"The person said No at the first visit.": "La persona dijo que No en la primera visita.",
+"Recorded by {0}.": "Anotado por {0}.",
+"Reasons:": "Motivos:",
+"No visit is due.": "No toca ninguna visita.",
+"Resume visits": "Reanudar las visitas",
+"Only when the person has asked for visits again.": "Solo cuando la persona haya vuelto a pedir visitas.",
+"Stop visits": "Suspender las visitas",
+"When the person says they want no more visits. It can be reversed.": "Cuando la persona diga que ya no quiere visitas. Se puede deshacer.",
+"Earlier:": "Antes:",
+"stopped on {0}, resumed on {1}": "suspendidas el {0}, reanudadas el {1}",
+"Stop visits: {0}": "Suspender las visitas: {0}",
+"For a person who has said they want no more visits. Nothing is deleted, and visits can be resumed if the person asks.": "Para una persona que ha dicho que ya no quiere visitas. No se borra nada, y las visitas se pueden reanudar si la persona lo pide.",
+"Visits stopped for {0}. No visit is due. Visits can be resumed from this page.": "Visitas suspendidas para {0}. No toca ninguna visita. Las visitas se pueden reanudar desde esta página.",
+"Visits resumed for {0}. The person is back on the list of visits due.": "Visitas reanudadas para {0}. La persona vuelve a la lista de visitas que tocan.",
+"{0} agrees to phone messages.": "{0} acepta mensajes por teléfono.",
+"{0} does not agree to phone messages.": "{0} no acepta mensajes por teléfono.",
+"Visits stopped": "Visitas suspendidas",
+"Visits resumed": "Visitas reanudadas",
+"Phone message answer": "Respuesta sobre mensajes por teléfono",
+"Listed for visits": "En la lista para visitas",
+"{0}. Agreement to visits and to phone messages": "{0}. Aceptación de las visitas y de los mensajes por teléfono",
+"Said Yes to monthly visits when first asked": "Dijeron que Sí a las visitas mensuales cuando se les preguntó por primera vez",
+"{0} not yet asked: the first visit has not been made": "A {0} aún no se les ha preguntado: no se ha hecho la primera visita",
+"Visits stopped at the person's request": "Visitas suspendidas a petición de la persona",
+"{0} at the first visit": "{0} en la primera visita",
+"Agreed to phone messages": "Aceptaron mensajes por teléfono",
+"{0} not yet asked": "A {0} aún no se les ha preguntado",
+"{0} people stopped visits earlier and have resumed them.": "{0} personas suspendieron las visitas antes y las han reanudado.",
+"Reasons given for stopping": "Motivos dados para suspender las visitas",
+"Reason": "Motivo",
+"People": "Personas",
+"A person may give more than one reason.": "Una persona puede dar más de un motivo.",
+"People whose visits are stopped": "Personas con las visitas suspendidas",
+"Stopped": "Suspendidas",
+"A person who would like a different volunteer can be offered one.": "A quien prefiera a otro voluntario se le puede ofrecer uno.",
+"{0} have stopped visits": "{0} han suspendido las visitas",
+"{0}. Pulse survey": "{0}. Encuesta breve",
+"Pulse survey": "Encuesta breve",
+"Asked at {0} visits. {1} gave no answer.": "Se preguntó en {0} visitas. {1} no dieron respuesta.",
+"Asked from {0} to {1} (being asked now).": "Se pregunta del {0} al {1} (se está preguntando ahora).",
+"Asked from {0} to {1}.": "Se preguntó del {0} al {1}.",
+"No question has been asked yet.": "Aún no se ha hecho ninguna pregunta.",
+"One question, set by the administrator, asked at every visit for a set number of days. It is not asked at a visit with an urgent finding.": "Una pregunta, fijada por el administrador, que se hace en cada visita durante un número fijo de días. No se hace en una visita con un hallazgo urgente.",
+"One question, with three or four answers, asked of every elder at the monthly visit for a set number of days.": "Una pregunta, con tres o cuatro respuestas, que se hace a cada persona mayor en la visita mensual durante un número fijo de días.",
+"Being asked now": "Se pregunta ahora",
+"End this question today": "Terminar esta pregunta hoy",
+"No question is being asked.": "No se está haciendo ninguna pregunta.",
+"Ask a new question": "Hacer una pregunta nueva",
+"The volunteer who asks is in the room, so a question about the volunteer's own work will be answered kindly. Ask about services, needs and experiences instead. Write one question that asks one thing, in plain words.": "El voluntario que pregunta está presente, así que una pregunta sobre su propio trabajo recibirá una respuesta amable. Pregunte mejor sobre servicios, necesidades y experiencias. Escriba una pregunta que pregunte una sola cosa, con palabras sencillas.",
+"Question, in English": "Pregunta, en inglés",
+"The same question in Spanish": "La misma pregunta en español",
+"If left empty, people who prefer Spanish are asked in English.": "Si se deja vacía, a quienes prefieren español se les pregunta en inglés.",
+"Answer {0}": "Respuesta {0}",
+"Answer {0} (optional)": "Respuesta {0} (opcional)",
+"Days to ask it, from today": "Días para hacerla, desde hoy",
+"From {0} to {1}. Thirty days reaches every elder once.": "De {0} a {1}. Treinta días alcanzan a cada persona mayor una vez.",
+"Saving a new question ends the present one today.": "Al guardar una pregunta nueva, la actual termina hoy.",
+"Start asking this question": "Empezar a hacer esta pregunta",
+"Earlier questions": "Preguntas anteriores",
+"The question is no longer asked. Its answers are kept below.": "La pregunta ya no se hace. Sus respuestas se guardan abajo.",
+"The question will be asked at every visit until {0}.": "La pregunta se hará en cada visita hasta el {0}.",
+"For example: How easy is it for you to get your medicines?": "Por ejemplo: ¿Qué tan fácil le resulta conseguir sus medicamentos?",
+"days": "días",
+"First visit only: ask this before anything else": "Solo en la primera visita: pregunte esto antes que nada",
+"If No, stop here and thank the person. Reasons, if the person gave any:": "Si es No, pare aquí y dé las gracias a la persona. Motivos, si la persona dio alguno:",
+"A question from the program, asked until {0}:": "Una pregunta del programa, que se hace hasta el {0}:",
+"New on your list. The first visit has not been made": "Nueva en su lista. Aún no se ha hecho la primera visita",
+"It stays on the list for the next visit.": "Queda en la lista para la próxima visita.",
+"Nothing from this visit needed to be flagged.": "No hubo que señalar nada de esta visita.",
+"First visit.": "Primera visita.",
+"{0} is above the line on the card": "{0} está por encima de la línea de la tarjeta",
+"{0} is below the line on the card": "{0} está por debajo de la línea de la tarjeta",
+"Write it on the wall log": "Anótela en el registro de pared",
+"The app keeps count and flags it for the coordinator if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al coordinador si la lectura está por encima de la línea en dos visitas seguidas",
+"The app keeps count and flags it for the CHW if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al/a la promotor(a) de salud si la lectura está por encima de la línea en dos visitas seguidas",
+"New on your list": "Nueva en su lista",
+"The first visit has not been made": "Aún no se ha hecho la primera visita"
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};
@@ -3084,7 +3303,7 @@ const TABS={clinic:[["todo","To do"],["newref","New referral"],["patients","Pati
   vol:[["vtoday","Today"],["vmine","My elders"],["map","Map"],["vresults","My results"],["forms","Paper forms"]],
   coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["kpc","Survey"],["creports","Reports"],["forms","Paper forms"]],
   enum:[["door","Doors",w=>w.cen],["kdo","Survey",w=>w.kpc],["map","Map",w=>w.cen],["cresults","My results",w=>w.cen]],
-  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["workers","Workers"],["settings","Settings"]]};
+  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["pulse","Pulse survey"],["workers","Workers"],["settings","Settings"]]};
 const ROLE={admin:"Administrator",clinic:"Clinic",chw:"CHW",coord:"Coordinator",vol:"Volunteer visitor",enum:"Enumerator"};
 const getPath=(o,path)=>{for(const k of path.split(".")){if(o==null)return undefined;o=o[k];}return o;};
 function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]={};o=o[k[i]];}o[k[k.length-1]]=v;}
@@ -3435,7 +3654,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   const A=d.act,SC=syncBefore(A);if(SC){UI.lastNote=null;queueMicrotask(()=>syncAfter(SC));}
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
-  if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}
+  if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"||t==="stop"?"elder":"person";return render();}
   if(A==="all"){UI.all=true;UI.keep=true;return render();}
   if(A==="startck"){reset();startCk(d.id);UI.tab="newref";return render();}
   if(A==="saveck")return saveCk();
@@ -3460,7 +3679,7 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();kpcBuild();syncBuild();roleSel();render();
+build();agreeBuild();hhBuild();censusBuild();kpcBuild();agreeNew();syncBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
 </script>
 </body>

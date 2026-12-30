@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.7. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.8. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -73,13 +73,25 @@ These came from a review of the CMD Register against this one.
 - **The example never asks the device where it is.** The census "Record the location here" button makes up a position from the address list.
 - **First visit.** The fall question says "in the past month" at a first visit and "since your last visit" afterwards. The paper form carries both.
 
+## Agreement, stopping visits, phone messages and the pulse survey (build NM 0.8)
+
+Also carried over from the CMD Register, in `src/agree.js`.
+
+- **Agreement at the first visit.** Before any measurement the volunteer reads a short statement and asks "Are monthly visits welcome?". After a No, nothing else is asked; the reasons the person gave, if any, are recorded.
+- **Stop visits and Resume visits.** On the elder's page, the volunteer or the coordinator can record that a person wants no more visits, with reasons, and reverse it later. A person whose visits are stopped is on no due list and is left out of the month's coverage figure. Nothing is deleted.
+- **Phone messages.** Each person is asked once whether the program may send occasional phone messages. The answer can be changed on the elder's page. This version sends no messages.
+- **Pulse survey.** The administrator writes one question with three or four answers, in English and Spanish, and sets how many days it runs. It is asked at every volunteer visit in that period and printed on the "Every visit" paper form. Results are on the administrator's Pulse survey screen and in the Volunteer tier report.
+- None of these is asked at a visit with an urgent finding.
+- The Volunteer tier report has two new sections: 8, agreement to visits and to phone messages, and 9, the pulse survey. The coordinator sees the names of people whose visits are stopped; the administrator sees counts.
+- **Example data.** Three people were added, one new on the list of each volunteer who can be chosen at the top, so that a first visit can be seen. Nine people have stopped visits and ten stopped earlier and resumed. Two pulse questions have answers. These use their own random series, so the rest of the example is as before.
+
 ## Not yet in this build
 
 These wait for agreements or decisions: an approach to tribal languages agreed with each tribe; sign-in and secure storage meeting HIPAA; tribal control of data.
 
 ## Files
 
-- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/sync.js` (the outbox), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
+- `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/agree.js` (agreement, stopping visits, phone messages, pulse survey), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/sync.js` (the outbox), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
 - `sw.js` keeps the app available offline. Change `VERSION` on every build. The North Carolina register is on the same web address, so this worker touches only stored copies whose names start with `silver-register-nm-`.
 - `tools/mapprep.js` makes `src/mapdata.js` from the US Census Bureau state outline (us-atlas) and Natural Earth roads.
 - `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`). It also fails if the build number differs between the page, `sw.js` and this file.

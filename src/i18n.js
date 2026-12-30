@@ -42,7 +42,7 @@ function tr(t,lang){if(!t||lang==="en"||!/[A-Za-z]/.test(t))return t;const D=lan
 function trSplit(t){const se=t.split(/(?<=[.?!])\s+(?=[A-Z0-9¿¡])/);if(se.length>1)return{parts:se,sep:" "};
   for(const x of[" · ","; "])if(t.includes(x))return{parts:t.split(x),sep:x};
   const m=t.match(/^([^:]{2,40}): (.+)$/);if(m)return{parts:[m[1],m[2]],sep:": "};
-  if(t.includes(", ")&&t.length<90)return{parts:t.split(", "),sep:", "};return null;}
+  if(t.includes(", ")&&(t.length<90||t.split(", ").every(x=>x.length<=48&&!/[.?!]$/.test(x))))return{parts:t.split(", "),sep:", "}; /* a longer text only when it is a list of short names */ return null;}
 /* Translates everything under el. data-lang on an element sets the language of what is inside it.
    data-say holds English text read aloud: it is shown in the element's language, with the user's language (or data-l2) beneath. */
 function translateTree(el){if(!el)return;const ul=userLang();

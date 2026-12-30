@@ -141,3 +141,4 @@ circle.md{stroke:#fff;stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:p
 .bxo [data-say] .saytr{display:inline;margin-left:4px}.bxo [data-say] .saytr::before{content:"/ "}
 .noprint.row{flex-wrap:wrap}.noprint .seg{flex-wrap:wrap}.sheet{overflow-wrap:anywhere}.bxo{white-space:normal}
 .sheet .kskip [data-say] .saytr{display:inline!important;margin-left:4px}.sheet .kskip [data-say] .saytr::before{content:"/ "}
+#vrest:not([hidden]){display:flex;flex-direction:column;gap:16px}

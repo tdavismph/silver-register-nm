@@ -6,7 +6,7 @@ const TABS={clinic:[["todo","To do"],["newref","New referral"],["patients","Pati
   vol:[["vtoday","Today"],["vmine","My elders"],["map","Map"],["vresults","My results"],["forms","Paper forms"]],
   coord:[["cflags","Flags"],["groups","Care Groups"],["jobs","Work list"],["map","Map"],["census","Census"],["kpc","Survey"],["creports","Reports"],["forms","Paper forms"]],
   enum:[["door","Doors",w=>w.cen],["kdo","Survey",w=>w.kpc],["map","Map",w=>w.cen],["cresults","My results",w=>w.cen]],
-  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["workers","Workers"],["settings","Settings"]]};
+  admin:[["reports","Reports"],["creports","Volunteer tier"],["billing","Billing"],["map","Map"],["census","Census"],["kpc","Survey"],["pulse","Pulse survey"],["workers","Workers"],["settings","Settings"]]};
 const ROLE={admin:"Administrator",clinic:"Clinic",chw:"CHW",coord:"Coordinator",vol:"Volunteer visitor",enum:"Enumerator"};
 const getPath=(o,path)=>{for(const k of path.split(".")){if(o==null)return undefined;o=o[k];}return o;};
 function setPath(o,path,v){const k=path.split(".");for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]={};o=o[k[i]];}o[k[k.length-1]]=v;}
@@ -357,7 +357,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   const A=d.act,SC=syncBefore(A);if(SC){UI.lastNote=null;queueMicrotask(()=>syncAfter(SC));}
   if(XACT[A])return XACT[A](d);
   if(A==="back"){reset();return render();}
-  if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"?"elder":"person";return render();}
+  if(A==="cancel"){const t=UI.F&&UI.F.t;UI.F=null;UI.all=false;if(t==="ck"){UI.mode=null;UI.tab="todo";}else UI.mode=t==="visit"||t==="stop"?"elder":"person";return render();}
   if(A==="all"){UI.all=true;UI.keep=true;return render();}
   if(A==="startck"){reset();startCk(d.id);UI.tab="newref";return render();}
   if(A==="saveck")return saveCk();
@@ -382,5 +382,5 @@ document.addEventListener("change",e=>{const el=e.target,d=el.dataset;
   if(el.id==="kcg"){UI.kcg=el.value;UI.all=false;UI.keep=true;return render();}
   if(el.id==="ym"){UI.ym=el.value;UI.keep=true;return render();}
   if(el.id==="pf"){UI.pf=el.value;UI.all=false;UI.keep=true;return render();}});
-build();hhBuild();censusBuild();kpcBuild();syncBuild();roleSel();render();
+build();agreeBuild();hhBuild();censusBuild();kpcBuild();agreeNew();syncBuild();roleSel();render();
 try{if("serviceWorker" in navigator&&location.hostname.endsWith("github.io"))navigator.serviceWorker.register("sw.js").catch(()=>{});}catch(e){}
