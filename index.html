@@ -176,6 +176,8 @@ const addD=(s,n)=>{const d=new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.sl
 const diff=(a,b)=>dn(a)-dn(b);
 const pct=(n,d)=>d?Math.round(100*n/d):null;
 const cmp=(a,b)=>a<b?-1:a>b?1:0;   // returns 0 for ties, so every browser sorts the same way
+/* A reading outside these limits is a typing slip, not a blood pressure. */
+const okBp=(s,d)=>+s>=60&&+s<=300&&+d>=30&&+d<=200,BPRANGE="Check the reading. The upper number must be between 60 and 300, and the lower between 30 and 200.";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -188,7 +190,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.6";
+const BUILD="NM 0.7";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -536,7 +538,7 @@ function visitFlags(v){const out=[],add=(type,detail,urg)=>out.push({type,detail
   if(v.bp){const prev=visitsOf(v.p).filter(x=>x.d<v.d&&x.bp).pop();
     if(above(v.bp,CFG.bp.now))add("bp","Reading "+v.bp.s+"/"+v.bp.di+", at or above "+CFG.bp.now.join("/"),true);
     else if(above(v.bp,CFG.bp.report)&&prev&&above(prev.bp,CFG.bp.report))add("bp","Two visits in a row at or above "+CFG.bp.report.join("/")+": "+prev.bp.s+"/"+prev.bp.di+" on "+fmtD(prev.d)+", then "+v.bp.s+"/"+v.bp.di);}
-  if(v.ev.fall==="y")add("fall","");if(v.ev.meds==="y")add("meds","");
+  if(v.ev.fall==="y")add("fall",visitsOf(v.p).some(x=>x.d<v.d)?"":"Asked at the first visit: a fall in the past month");if(v.ev.meds==="y")add("meds","");
   if(C.mood){const sc=(+C.mood[0])+(+C.mood[1]);if(sc>=3)add("mood","PHQ-2 score "+sc+" of 6",true);}
   if(C.food&&(C.food[0]!=="n"||C.food[1]!=="n"))add("food","");
   if(C.home){const n=no("home",all("home"));if(n.length)add("home",n.join(" | "));}
@@ -643,8 +645,11 @@ function dmItems(F,p,miss){const a=F.a.dm,C=CHK.dm;let h="";
 function dmNote(F){const a=F.a.dm,p=IX.p[F.pid];if(a[0]==="y")return'<div class="note">The test is not needed for a person who has been told they have diabetes. Nothing is flagged.</div>';
   if(a[0]!=="n"||chkMissing("dm",a).length)return"";const r=dmScore(p.age,p.sex,a),hi=r.score>=CFG.dmLine;
   return'<div class="note'+(hi?" warn":"")+'"><b>Score '+r.score+" of 10.</b> "+r.parts.filter(x=>x[1]).map(x=>x[0]+": "+x[1]).join("; ")+". "+(hi?"This is "+CFG.dmLine+" or more. Tell the person that the clinic can offer a blood test for diabetes, and encourage them to have it. The app flags the score for the clinic.":"Below "+CFG.dmLine+". Nothing is flagged.")+"</div>";}
-function volBpNote(F){const s=+F.s,d=+F.di,B=CFG.bp;if(F.bpTaken!=="y"||!s||!d)return"";const e=epOn(F.pid,TODAY),who=e?"call "+IX.w[e.chw].name+", the CHW visiting this person, now":"call the coordinator now";
+function volBpNote(F){const s=+F.s,d=+F.di,B=CFG.bp;if(F.bpTaken!=="y"||!s||!d)return"";if(!okBp(s,d))return'<div class="note warn">'+BPRANGE+"</div>";const e=epOn(F.pid,TODAY),who=e?"call "+IX.w[e.chw].name+", the CHW visiting this person, now":"call the coordinator now";
   return above({s,di:d},B.now)?'<div class="note bad"><b>'+s+"/"+d+": "+(F.paper?"this reading is flagged as urgent for the "+(e?"CHW":"coordinator"):who)+".</b> If the person has chest pain, weakness on one side, trouble speaking or a severe headache, call 911. Draft line, for clinical review.</div>":above({s,di:d},B.report)?'<div class="note warn">'+s+"/"+d+" is above the line on the card. Write it on the wall log. The app keeps count and flags it for the "+(e?"CHW":"coordinator")+" if the reading is above the line at two visits in a row.</div>":'<div class="note">'+s+"/"+d+" is below the line on the card. Write it on the wall log.</div>";}
+/* An urgent finding must not wait for the rest of the form (agreed 30 December 2026). With a reading at the "call now" line, or a safety concern,
+   the other questions and the checks due are set aside, the visit saves at once, and what was not done stays on the list for the next visit. */
+function visitUrgent(F){const s=+F.s,d=+F.di;return F.bpTaken==="y"&&okBp(s,d)&&above({s,di:d},CFG.bp.now)?"bp":F.ev.safety==="y"?"safety":null;}
 function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).length,B=CFG.bp;
   let h='<button class="link" data-act="cancel">‹ Cancel</button><h1>'+(F.paper?"Paper form: ":"Visit: ")+esc(p.name)+"</h1>";
   if(F.paper)h+="<p class='muted'>Enter the answers exactly as the volunteer, "+esc(IX.w[p.vol].name)+", marked them on the form. The app decides what is flagged.</p><div class='card'>"+q("Date of the visit on the form",'<input type="date" data-n="d" max="'+TODAY+'" value="'+esc(F.d)+'">',T&&(!F.d||F.d>TODAY))+"</div>";
@@ -652,11 +657,12 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
   if(T)h+='<div class="note bad">Some answers are missing. They are marked in red.</div>';
   const EL=F.paper?null:(p.lang||"en");if(EL&&EL!==userLang())h+='<div class="note">'+esc(p.name)+" prefers "+LANGN[EL]+". Questions to read aloud are shown in "+LANGN[EL]+", with your language underneath.</div>";
   if(F.extra){F.on[F.extra]="y";F.extra="";}
-  const s=+F.s,d=+F.di,bpn=volBpNote(F);
-  h+='<div class="card"><h3>Every visit</h3>'+q("Did you take the blood pressure?",seg("bpTaken",YN,F.bpTaken)+(F.bpTaken==="y"?'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="vbpn">'+bpn+"</div>":""),T&&(!F.bpTaken||(F.bpTaken==="y"&&!(s&&d))),"Seated, after five minutes of rest. Enter the reading exactly as the cuff shows it.")
-    +(SAYL.l=EL,"")+q("Has the person fallen since your last visit?",seg("ev.fall",YN,F.ev.fall),T&&!F.ev.fall)
-    +q("Has the person run out of any medicine, or not refilled one?",seg("ev.meds",YN,F.ev.meds),T&&!F.ev.meds)+(SAYL.l=null,"")
-    +q("Did anything today raise a safety concern?",seg("ev.safety",YN,F.ev.safety)+(F.ev.safety==="y"?'<div class="note bad"><b>Stay with the person and call the coordinator today.</b> If there is immediate danger, call 911. For thoughts of suicide, the 988 Suicide and Crisis Lifeline answers calls and texts at 988. Draft protocol, for clinical review.</div><textarea data-n="safeNote" placeholder="What you saw or heard, and what you did">'+esc(F.safeNote)+"</textarea>":""),T&&(!F.ev.safety||(F.ev.safety==="y"&&!F.safeNote.trim())),"Talk of self-harm, harm from another person, or immediate danger in the home.")+"</div>";
+  const s=+F.s,d=+F.di,bpn=volBpNote(F),U=visitUrgent(F);
+  h+='<div class="card"><h3>Every visit</h3>'+q("Did you take the blood pressure?",seg("bpTaken",YN,F.bpTaken)+(F.bpTaken==="y"?'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="vbpn">'+bpn+"</div>":""),T&&(!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))),"Seated, after five minutes of rest. Enter the reading exactly as the cuff shows it.")
+    +(SAYL.l=EL,"")+q(first?"Has the person fallen in the past month?":"Has the person fallen since your last visit?",seg("ev.fall",YN,F.ev.fall),T&&!U&&!F.ev.fall)
+    +q("Has the person run out of any medicine, or not refilled one?",seg("ev.meds",YN,F.ev.meds),T&&!U&&!F.ev.meds)+(SAYL.l=null,"")
+    +q("Did anything today raise a safety concern?",seg("ev.safety",YN,F.ev.safety)+(F.ev.safety==="y"?'<div class="note bad"><b>Stay with the person and call the coordinator today.</b> If there is immediate danger, call 911. For thoughts of suicide, the 988 Suicide and Crisis Lifeline answers calls and texts at 988. Draft protocol, for clinical review.</div><textarea data-n="safeNote" placeholder="What you saw or heard, and what you did">'+esc(F.safeNote)+"</textarea>":""),T&&((!U&&!F.ev.safety)||(F.ev.safety==="y"&&!F.safeNote.trim())),"Talk of self-harm, harm from another person, or immediate danger in the home.")+"</div>";
+  h+='<div id="vurg" class="note bad"'+(U?"":" hidden")+"><b>Save the visit now and make the call.</b> The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.</div>"+'<div id="vrest"'+(U?" hidden":"")+">";
   const other=CHKS.filter(c=>!F.due.includes(c)&&F.on[c]!=="y");
   for(const c of F.due.concat(CHKS.filter(c=>!F.due.includes(c)&&F.on[c]==="y"))){const C=CHK[c],a=F.a[c],on=F.on[c],isDue=F.due.includes(c),miss=T&&on==="y"?chkMissing(c,a):[];
     h+='<div class="card"><p class="step">'+(isDue?"Due at this visit":"Added today")+"</p><h2>"+C.n+"</h2><p class='small muted'>"+C.when+". Source: "+C.src+". "+C.items.length+" items.</p>"+q("Do this check today?",seg("on."+c,[["y","Yes"],["n","Not today"]],on),T&&!on,on==="n"?"It stays on the list for the next visit.":"");
@@ -666,14 +672,16 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
       C.items.forEach((x,i)=>{if(!asked(c,a,i))return;h+=q((i+1)+". "+x,seg("a."+c+"."+i,itemOpts(c,i),a[i])+(c==="heat"&&i===1?'<div class="row"><span class="small muted">Thermometer reading, if taken:</span>'+num("temp",F.temp,"°F",84)+"</div>":"")+(c==="hear"&&i===2&&a[2]==="n"?txt("hearWhy",F.hearWhy,"The reason, in the person's words"):""),miss.includes(i));});}
     SAYL.l=null;h+="</div>";}
   if(other.length)h+='<div class="card">'+q("Add a check that is not due",'<select data-sel="extra"><option value="">None</option>'+other.map(c=>'<option value="'+c+'">'+CHK[c].n+"</option>").join("")+"</select>",false,"For example, a home safety check after a fall.")+"</div>";
+  h+="</div>";
   h+='<div class="card">'+q("Items left in the home today",multi("items",VITEMS.map(i=>[i,i]),F.items),false,"Leave blank if none.")+q("Note (optional)",'<textarea data-n="note" placeholder="Anything the coordinator should know">'+esc(F.note)+"</textarea>")+'</div><div class="row"><button class="pri" data-act="savevisit">Save the visit</button><button data-act="cancel">Cancel</button></div>';
   return h;}
-function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di;let bad=(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!(s&&d))||!F.ev.fall||!F.ev.meds||!F.ev.safety||(F.ev.safety==="y"&&!F.safeNote.trim());
-  for(const c of CHKS){if(F.due.includes(c)&&!F.on[c])bad=true;if(F.on[c]==="y"&&chkMissing(c,F.a[c]).length)bad=true;}
+function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di,U=visitUrgent(F);let bad=(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))||(!U&&(!F.ev.fall||!F.ev.meds||!F.ev.safety))||(F.ev.safety==="y"&&!F.safeNote.trim());
+  if(!U)for(const c of CHKS){if(F.due.includes(c)&&!F.on[c])bad=true;if(F.on[c]==="y"&&chkMissing(c,F.a[c]).length)bad=true;}
   if(bad){F.tried=true;return render();}
   const v={id:uid("v"),p:p.id,vol:F.paper?p.vol:UI.who,d:F.paper?F.d:TODAY,paper:F.paper,by:F.paper?UI.who:null,bp:F.bpTaken==="y"?{s,di:d}:null,ev:{...F.ev},safeNote:F.safeNote.trim(),hearWhy:F.hearWhy.trim(),temp:F.temp,checks:{},items:F.items.slice(),note:F.note.trim()};
-  for(const c of CHKS)if(F.on[c]==="y"){v.checks[c]={};CHK[c].items.forEach((x,i)=>{if(asked(c,F.a[c],i))v.checks[c][i]=F.a[c][i];});}
+  for(const c of CHKS)if(F.on[c]==="y"&&!(U&&chkMissing(c,F.a[c]).length)){v.checks[c]={};CHK[c].items.forEach((x,i)=>{if(asked(c,F.a[c],i))v.checks[c][i]=F.a[c][i];});}
   if(v.checks.dm){const a=v.checks.dm;a.sex=p.sex;if(F.a.dm.nk==="y"){a.nk="y";delete a[6];}if(a[0]==="n")a.score=dmScore(p.age,p.sex,a).score;}
+  if(U){v.urgent=U;v.aside=F.due.filter(c=>!v.checks[c]);}
   addVisit(v);S.v.sort((a,b)=>cmp(a.d,b.d));IX.vp[p.id].sort((a,b)=>cmp(a.d,b.d));for(const it of v.items)S.item.push({id:uid("i"),p:p.id,d:v.d,item:it,by:v.vol});
   const r=raiseFlags(v),names=a=>a.map(f=>VMSG[f.type]).join("; "),L=[(F.paper?"Paper form entered for ":"Visit saved for ")+p.name+(F.paper?" (visit of "+fmtD(v.d)+" by "+IX.w[v.vol].name+").":".")];
   const urg=r.made.filter(f=>f.urg&&f.to!=="chw"),uh=r.made.filter(f=>f.urg&&f.to==="chw"),hw=r.made.filter(f=>!f.urg&&f.to==="chw"),hwN=f=>IX.w[f.chw].name;
@@ -686,6 +694,7 @@ function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di;let bad=(F.paper&
   if(cl.length)L.push("Flagged for the clinic: "+names(cl)+".");
   if(r.held.length)L.push("Already flagged, so not flagged again: "+r.held.join("; ")+".");
   if(!r.made.length&&!r.held.length)L.push("Nothing from this visit needed to be flagged.");
+  if(v.aside&&v.aside.length)L.push("Because of the urgent finding, the checks due today were set aside. They stay on the list for the next visit.");
   if(!F.paper)L.push("You do not need to do anything else"+(urg.length||uh.length?" after the call.":"."));
   UI.note=[L.join("\n"),urg.length?"bad":""];
   UI.F=null;UI.mode="elder";render();}
@@ -777,7 +786,7 @@ function vForm(){const k=UI.form,B=CFG.bp,isV=k==="visit",C=isV?null:CHK[k],FL=U
   h+='<div class="shead"><b class="notr">SILVER Register: New Mexico</b>'+S2(isV?"Every visit":C.n)+'</div><div class="slines">'+["Elder","Date","Volunteer","Community"].map(x=>"<span>"+S2(x)+"</span>").join("")+"</div>";
   const urgBox=t=>'<div class="surg">'+t+"</div>",P=t=>"<p class='small'>"+S2(t)+"</p>";
   if(isV){h+='<ol class="sq"><li>'+S2("Blood pressure, seated, after five minutes of rest:")+' <span class="blank"></span> / <span class="blank"></span> '+bx("Not taken")+"</li>"
-      +"<li>"+S2("Has the person fallen since your last visit?")+" "+bx("Yes")+bx("No")+"</li><li>"+S2("Has the person run out of any medicine, or not refilled one?")+" "+bx("Yes")+bx("No")+"</li>"
+      +"<li>"+S2("Has the person fallen since your last visit?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("At a first visit, ask: Has the person fallen in the past month?")+"</div></li><li>"+S2("Has the person run out of any medicine, or not refilled one?")+" "+bx("Yes")+bx("No")+"</li>"
       +"<li>"+S2("Did anything today raise a safety concern?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("Talk of self-harm, harm from another person, or immediate danger in the home. What you saw or heard:")+'</div><div class="sbox"></div></li>'
       +"<li>"+S2("Items left in the home today:")+" "+VITEMS.map(bx).join("")+"</li></ol>";
     h+=urgBox(S2("Call the same day. Call the coordinator, or the CHW if one is visiting the person, before you leave or as soon as you can, if: the reading is "+B.now[0]+" or more on top or "+B.now[1]+" or more underneath; there is a safety concern (immediate danger: 911; thoughts of suicide: 988); or any answer marked ⚠ on another form calls for it."))
@@ -911,7 +920,7 @@ function vDoor(){const F=UI.F,c=S.cen.find(x=>x.id===F.id),T=F.tried,n=+F.n55||0
   if(F.out==="ans"){
     const M=COMM(CEN.cg);h+='<div class="card"><h3>Say this first</h3><p>"Hello, my name is '+esc(me().name.split(" ")[0])+". I am with the SILVER program, which "+esc(M.hostN)+" and the clinic run for neighbors aged "+CEN.minAge+' and older. We are visiting every home in this community to ask who would like a friendly visit from a volunteer from '+esc(M.hostS)+'. It takes about five minutes, you can skip any question, and you can say no."</p></div>';
     h+='<div class="card">'+q("How many people aged "+CEN.minAge+" or older live here?",seg("n55",[0,1,2,3,4].map(i=>[String(i),String(i)]),F.n55),T&&F.n55==null)
-      +q("Location of the house",'<button data-act="doorgps">'+(F.gps?"Record it again":"Record the location here")+"</button>"+(F.gps?'<p class="small">Recorded: '+F.gps.lat.toFixed(5)+", "+F.gps.lon.toFixed(5)+", accurate to about "+Math.round(F.gps.acc)+" meters.</p>":F.gpsFail?'<p class="small">This device did not give a location. The position from the address list will be kept, and the coordinator will see that it was not confirmed.</p>':""),T&&!F.gps&&!F.gpsFail,"Stand at the front door, or at the mailbox if you cannot go further.")
+      +q("Location of the house",'<button data-act="doorgps">'+(F.gps?"Record it again":"Record the location here")+"</button>"+(F.gps?'<p class="small">Recorded: '+F.gps.lat.toFixed(5)+", "+F.gps.lon.toFixed(5)+", accurate to about "+Math.round(F.gps.acc)+" meters. In this example the position is made up: the device is not asked where it is.</p>":F.gpsFail?'<p class="small">This device did not give a location. The position from the address list will be kept, and the coordinator will see that it was not confirmed.</p>':""),T&&!F.gps&&!F.gpsFail,"Stand at the front door, or at the mailbox if you cannot go further.")
       +q("Describe where the house is, for someone who has never been there",txt("where",F.where,"For example: white house with a red roof, second drive past the water tank"),T&&!F.where.trim())+"</div>";
     for(let i=0;i<n;i++){const p=F.people[i],P="people."+i+".";
       h+='<div class="card"><h3>Person '+(i+1)+" aged "+CEN.minAge+" or older</h3>"+q("Name",txt(P+"name",p.name),T&&!p.name.trim())+q("Age",num(P+"age",p.age),T&&!(+p.age>=CEN.minAge&&+p.age<120),"Must be "+CEN.minAge+" or older.")+q("Sex",seg(P+"sex",[["F","Female"],["M","Male"]],p.sex),T&&!p.sex)
@@ -948,8 +957,9 @@ function vCensus(){const s=cenStats(),A=s.A,cnt=k=>A.filter(c=>c.st===k).length,
 XV.door=vDoors;XV.cresults=vCenMine;XV.census=vCensus;XM.door=vDoor;
 Object.assign(XACT,{door:d=>{startDoor(d.id);render();},doorcancel:()=>{const c=S.cen.find(x=>x.id===UI.F.id);if(c.added&&!c.tries.length)S.cen.splice(S.cen.indexOf(c),1);UI.F=null;UI.mode=null;UI.tab="door";render();},doorsave:saveDoor,
   dooradd:()=>{const k=S.cen.filter(c=>c.added).length+1,c={id:"ca"+k+"_"+S.cen.length,no:CEN.code+"-A"+String(k).padStart(2,"0"),addr:"",lat:CEN.c[0],lon:CEN.c[1],st:"todo",tries:[],gps:null,where:"",n55:null,people:[],phone:"",cong:"",clinic:"",added:true};S.cen.push(c);startDoor(c.id);render();},
-  doorgps:()=>{const F=UI.F,fin=()=>{UI.keep=true;if(UI.F===F)render();};if(!navigator.geolocation){F.gpsFail=true;return fin();}
-    navigator.geolocation.getCurrentPosition(p=>{F.gps={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy};F.gpsFail=false;fin();},()=>{F.gpsFail=true;fin();},{enableHighAccuracy:true,timeout:15000,maximumAge:0});}});
+  /* Example data: the device is never asked for its real location. The fix is made up from the address list, a few meters off. */
+  doorgps:()=>{const F=UI.F,c=S.cen.find(x=>x.id===F.id),k=c.tries.length+(F.gps?1:0)+c.no.length;
+    F.gps={lat:c.lat+((k*37)%11-5)*.00002,lon:c.lon+((k*53)%11-5)*.00002,acc:6+(k*7)%9,sim:true};F.gpsFail=false;UI.keep=true;render();}});
 /* ---------- KPC household survey: knowledge, practice and coverage ----------
    An independent survey by the enumerators of one older adult in each sampled household, chosen at random by the tablet.
    Built around what the volunteers check and promote. Less sensitive topics come first; mood, activity, tobacco and blood pressure come last.
@@ -1318,7 +1328,7 @@ const SAYL={l:null};   // while a visit's questions are drawn: the elder's langu
    and the CDC/ADA Prediabetes Risk Test (Prueba de riesgo de prediabetes). */
 const ES={
 "${0} collected of ${1} cost.": "${0} cobrados de ${1} de costo.",
-"(Z{0}), linked by the CHW to A Hypertension.": "(Z{0}), vinculada por el trabajador de salud a A Hipertensión.",
+"(Z{0}), linked by the CHW to": "(Z{0}), vinculada por el/la promotor(a) de salud a",
 "(attach to A, B or C)": "(vincular a A, B o C)",
 "(attach to an active condition)": "(vincular a una condición activa)",
 "(in progress)": "(en curso)",
@@ -1331,15 +1341,15 @@ const ES={
 "A first high reading tends to be lower when repeated, so part of any fall is not an effect of the program.": "Una primera lectura alta suele bajar al repetirse, así que parte de cualquier descenso no es efecto del programa.",
 "A form with an urgent answer cannot wait": "Un formulario con una respuesta urgente no puede esperar",
 "A CHW episode has started with {0}, who now has {1} of {2} patients.": "Ha comenzado un episodio con {0}, que ahora tiene {1} de {2} pacientes.",
-"A CHW episode now, with the volunteer visitor continuing after the handoff.": "Un episodio con el trabajador de salud ahora, y el voluntario sigue visitando después del traspaso.",
-"A CHW's title (promotora, certified CHW, or Community Health Representative) is shown with the name.": "El título de cada trabajador de salud (promotora, CHW certificado o Representante de Salud Comunitaria) aparece con su nombre.",
-"A CHW, {0}, is also visiting this person until about {1}.": "Un trabajador de salud, {0}, también visita a esta persona hasta aproximadamente el {1}.",
+"A CHW episode now, with the volunteer visitor continuing after the handoff.": "Un episodio con el/la promotor(a) de salud ahora, y el voluntario sigue visitando después del traspaso.",
+"A CHW's title (promotora, certified CHW, or Community Health Representative) is shown with the name.": "El título de cada promotor(a) de salud (promotora, trabajador comunitario de salud certificado o Representante de Salud Comunitaria) aparece con su nombre.",
+"A CHW, {0}, is also visiting this person until about {1}.": "Un(a) promotor(a) de salud, {0}, también visita a esta persona hasta aproximadamente el {1}.",
 "A home that is not on the list": "Una casa que no está en la lista",
 "A reading of {0} or more is written on the wall log.": "Una lectura de {0} o más se anota en el registro de pared.",
 "A real program's time logs will show what is achieved.": "Los registros de tiempo de un programa real mostrarán lo que se logra.",
 "A trained volunteer visits monthly and the office sends the applications.": "Un voluntario capacitado visita cada mes y la oficina envía las solicitudes.",
 "A version holding real patients would be subject to HIPAA and needs the clinic's compliance review first, and a tribe's data would be held under that tribe's own agreement.": "Una versión con pacientes reales estaría sujeta a HIPAA y necesita primero la revisión de cumplimiento de la clínica; los datos de una tribu se guardarían según el acuerdo propio de esa tribu.",
-"A worker with fewer than {0} has more room than usual, and the clinic can route more patients to a CHW episode.": "Un trabajador con menos de {0} tiene más espacio de lo habitual, y la clínica puede enviar más pacientes a un episodio con el trabajador de salud.",
+"A worker with fewer than {0} has more room than usual, and the clinic can route more patients to a CHW episode.": "Un(a) promotor(a) con menos de {0} tiene más espacio de lo habitual, y la clínica puede enviar más pacientes a un episodio con el/la promotor(a) de salud.",
 "About {0} days.": "Unos {0} días.",
 "Action": "Acción",
 "Active conditions": "Condiciones activas",
@@ -1413,12 +1423,12 @@ const ES={
 "At least one is required.": "Se requiere al menos una.",
 "At {0}%, that is Medicare's own payment with no coinsurance collected.": "Al {0}%, es el pago propio de Medicare sin cobrar el coseguro.",
 "August {0}": "Agosto de {0}",
-"Authorizes Medicare-billable CHW home visits.": "Autoriza visitas a domicilio del trabajador de salud que Medicare puede pagar.",
+"Authorizes Medicare-billable CHW home visits.": "Autoriza visitas a domicilio del/de la promotor(a) de salud que Medicare puede pagar.",
 "Average": "Promedio",
 "Average days to close": "Días promedio hasta cerrar",
 "Average home visits in a completed episode (plan: {0})": "Promedio de visitas a domicilio en un episodio terminado (plan: {0})",
 "Average of {0} days from listing to done.": "Un promedio de {0} días desde la lista hasta terminar.",
-"Average patients per CHW at one time, against the aim of {0}": "Promedio de pacientes por trabajador de salud a la vez, frente a la meta de {0}",
+"Average patients per CHW at one time, against the aim of {0}": "Promedio de pacientes por promotor(a) de salud a la vez, frente a la meta de {0}",
 "Average upper reading at the first home visit": "Lectura alta (sistólica) promedio en la primera visita a domicilio",
 "Average upper reading at the latest home visit": "Lectura alta (sistólica) promedio en la visita más reciente",
 "A{0}c at or above {1}%, or no A{2}c in the past {3} months": "A{0}c de {1}% o más, o sin A{2}c en los últimos {3} meses",
@@ -1427,7 +1437,7 @@ const ES={
 "B Type {0} diabetes or prediabetes": "B Diabetes tipo {0} o prediabetes",
 "Balance class enrollment": "Inscripción en una clase de equilibrio",
 "Barrier": "Barrera",
-"Barrier found by the CHW": "Barrera encontrada por el trabajador de salud",
+"Barrier found by the CHW": "Barrera encontrada por el/la promotor(a) de salud",
 "Barriers": "Barreras",
 "Barriers in episode plans": "Barreras en los planes de episodio",
 "Barriers still open.": "Barreras todavía abiertas.",
@@ -1439,21 +1449,21 @@ const ES={
 "Benefits and transport": "Beneficios y transporte",
 "Benefits applications and referrals": "Solicitudes de beneficios y referencias",
 "Best time to come back, if a neighbor said": "Mejor hora para volver, si un vecino lo dijo",
-"Billable does not mean that a CHW episode is the right destination.": "Que se pueda facturar no quiere decir que un episodio con el trabajador de salud sea el destino correcto.",
+"Billable does not mean that a CHW episode is the right destination.": "Que se pueda facturar no quiere decir que un episodio con el/la promotor(a) de salud sea el destino correcto.",
 "Billable share": "Parte facturable",
 "Billable share, {0}": "Parte facturable, {0}",
 "Billing": "Facturación",
-"Billing and the billable share of CHW hours": "Facturación y parte facturable de las horas del trabajador de salud",
+"Billing and the billable share of CHW hours": "Facturación y parte facturable de las horas del/de la promotor(a) de salud",
 "Billing practitioner": "Profesional que factura",
 "Blood pressure": "Presión arterial",
 "Blood pressure above the line on the card": "Presión arterial por encima de la línea de la tarjeta",
-"Blood pressure and mood flags for elders in an episode go to the CHW who is visiting them.": "Las alertas de presión arterial y de ánimo de los mayores en un episodio van al trabajador de salud que los visita.",
+"Blood pressure and mood flags for elders in an episode go to the CHW who is visiting them.": "Las alertas de presión arterial y de ánimo de los mayores en un episodio van al/a la promotor(a) de salud que los visita.",
 "Blood pressure at or above {0} at the last two visits, or no reading in {1} months": "Presión arterial de {0} o más en las dos últimas visitas, o sin lectura en {1} meses",
 "Blood pressure checks": "Tomas de presión arterial",
 "Blood pressure cuff": "Monitor de presión arterial",
 "Blood pressure cuff ({0})": "Monitor de presión arterial ({0})",
 "Blood pressure in episode patients with hypertension": "Presión arterial de los pacientes con hipertensión en un episodio",
-"Blood pressure lines for the CHW (draft, for clinical review)": "Líneas de presión arterial para el trabajador de salud (borrador, para revisión clínica)",
+"Blood pressure lines for the CHW (draft, for clinical review)": "Líneas de presión arterial para el/la promotor(a) de salud (borrador, para revisión clínica)",
 "Blood pressure only": "Solo presión arterial",
 "Blood pressure readings for the clinic": "Lecturas de presión arterial para la clínica",
 "Blood pressure readings taken at home visits": "Lecturas de presión arterial tomadas en visitas a domicilio",
@@ -1476,7 +1486,7 @@ const ES={
 "Call back": "Volver a llamar",
 "Call or paperwork for the patient": "Llamada o trámite para el paciente",
 "Call the clinic now": "Llame a la clínica ahora",
-"Call the coordinator, or the CHW if one is visiting the person, before you leave or as soon as you can, if: the reading is {0} or more on top or {1} or more underneath": "Llame al coordinador, o al trabajador de salud si alguno visita a la persona, antes de irse o lo antes posible, si: la lectura es de {0} o más arriba o de {1} o más abajo",
+"Call the coordinator, or the CHW if one is visiting the person, before you leave or as soon as you can, if: the reading is {0} or more on top or {1} or more underneath": "Llame al coordinador, o al/a la promotor(a) de salud si alguno visita a la persona, antes de irse o lo antes posible, si: la lectura es de {0} o más arriba o de {1} o más abajo",
 "Call the same day.": "Llame el mismo día.",
 "Called the clinic about the readings": "Se llamó a la clínica por las lecturas",
 "Called the patient": "Se llamó al paciente",
@@ -1535,7 +1545,7 @@ const ES={
 "Coinsurance ({0}%)": "Coseguro ({0}%)",
 "Communities": "Comunidades",
 "Community": "Comunidad",
-"Community Health Integration (CHI), the Medicare payment for CHW services.": "Integración de Salud Comunitaria (CHI), el pago de Medicare por los servicios del trabajador de salud.",
+"Community Health Integration (CHI), the Medicare payment for CHW services.": "Integración de Salud Comunitaria (CHI), el pago de Medicare por los servicios del/de la promotor(a) de salud.",
 "Community center": "Centro comunitario",
 "Complete SNAP and meal-program applications": "Completar solicitudes de SNAP y de programas de comidas",
 "Complete at the initiating visit (E/M or Annual Wellness Visit).": "Llénelo en la visita inicial (E/M o Visita Anual de Bienestar).",
@@ -1547,7 +1557,7 @@ const ES={
 "Cooling assistance, fan and AC referral": "Ayuda para el calor, referencia para ventilador y aire acondicionado",
 "Cooling check": "Revisión de calor en verano",
 "Coordinator": "Coordinador",
-"Coordinator, or the CHW during an episode": "Coordinador, o el trabajador de salud durante un episodio",
+"Coordinator, or the CHW during an episode": "Coordinador, o el/la promotor(a) de salud durante un episodio",
 "Copied to the coordinator.": "Con copia al coordinador.",
 "Core questions ({0} minutes, ask everyone)": "Preguntas básicas ({0} minutos, a todos)",
 "Cost keeps the patient from taking medicines as prescribed": "El costo le impide tomar los medicamentos como se recetaron",
@@ -1714,7 +1724,7 @@ const ES={
 "For the monthly review": "Para la revisión mensual",
 "For volunteers who visit without a phone.": "Para voluntarios que visitan sin teléfono.",
 "Form": "Formulario",
-"Found by the CHW on {0}": "Encontrada por el trabajador de salud el {0}",
+"Found by the CHW on {0}": "Encontrada por el/la promotor(a) de salud el {0}",
 "Found by {0} on {1}.": "Encontrada por {0} el {1}.",
 "From the person's own recall, September to November.": "Según lo que recuerda la persona, de septiembre a noviembre.",
 "From the record, the labs, and your own eyes ({0} minute)": "Del expediente, los análisis y lo que usted ve ({0} minuto)",
@@ -1733,13 +1743,13 @@ const ES={
 "Grief support linkage, caregiving gap assessment": "Enlace con apoyo en el duelo, evaluación de la falta de cuidador",
 "Grouping the people who said yes into volunteers' groups by nearness comes with a later build.": "Agrupar por cercanía a las personas que dijeron que sí en los grupos de los voluntarios llegará en una versión posterior.",
 "G{0} is the Medicare code for each further {1} minutes for the same patient in the same month, after the first {2}.": "G{0} es el código de Medicare para cada {1} minutos adicionales con el mismo paciente en el mismo mes, después de los primeros {2}.",
-"G{0} is the Medicare code for the first {1} minutes of CHW time for one patient in a calendar month.": "G{0} es el código de Medicare para los primeros {1} minutos de tiempo del trabajador de salud con un paciente en un mes calendario.",
-"G{0} is the first {1} minutes of countable CHW time in a calendar month, and G{2} is each further {3} minutes.": "G{0} son los primeros {1} minutos de tiempo contable del trabajador de salud en un mes calendario, y G{2} es cada {3} minutos adicionales.",
+"G{0} is the Medicare code for the first {1} minutes of CHW time for one patient in a calendar month.": "G{0} es el código de Medicare para los primeros {1} minutos de tiempo del/de la promotor(a) de salud con un paciente en un mes calendario.",
+"G{0} is the first {1} minutes of countable CHW time in a calendar month, and G{2} is each further {3} minutes.": "G{0} son los primeros {1} minutos de tiempo contable del/de la promotor(a) de salud en un mes calendario, y G{2} es cada {3} minutos adicionales.",
 "G{0} rate, dollars": "Tarifa de G{0}, dólares",
 "G{0} units": "Unidades de G{0}",
 "H Hospital or emergency department discharge": "H Alta del hospital o de urgencias",
 "Had trouble following conversation": "Le costaba seguir la conversación",
-"Handed back from the CHW on {0}.": "Traspasado por el trabajador de salud el {0}.",
+"Handed back from the CHW on {0}.": "Traspasado por el/la promotor(a) de salud el {0}.",
 "Handed off to": "Traspasado a",
 "Handed off to volunteer visitor {0}.": "Traspasado al voluntario visitador {0}.",
 "Handyman jobs open": "Trabajos de reparación abiertos",
@@ -1757,18 +1767,18 @@ const ES={
 "Have you had both doses of the shingles shot (Shingrix)?": "¿Le han puesto las dos dosis de la vacuna contra la culebrilla (Shingrix)?",
 "Have you had the RSV shot?": "¿Le han puesto la vacuna contra el VRS?",
 "Hazard removal, night lighting, volunteer work crew": "Quitar peligros, luz de noche, equipo voluntario de trabajo",
-"CHW": "Trabajador de salud",
-"CHW capacity is {0} to {1} patients at a time.": "La capacidad de un trabajador de salud es de {0} a {1} pacientes a la vez.",
-"CHW episode": "Episodio con el trabajador de salud",
-"CHW episode (Tier {0})": "Episodio con el trabajador de salud (Nivel {0})",
-"CHW episode open": "Episodio con el trabajador de salud abierto",
-"CHW episode, then volunteer": "Episodio con el trabajador de salud, luego voluntario",
-"CHW episodes": "Episodios con el trabajador de salud",
-"CHW for {0}": "Trabajador de salud para {0}",
-"CHW mileage per year, dollars": "Millaje del trabajador de salud por año, dólares",
-"CHW places open": "Lugares libres con los trabajadores de salud",
-"CHW salary and benefits per year, dollars": "Sueldo y prestaciones del trabajador de salud por año, dólares",
-"CHWs": "Trabajadores de salud",
+"CHW": "Promotor(a) de salud",
+"CHW capacity is {0} to {1} patients at a time.": "La capacidad de un(a) promotor(a) de salud es de {0} a {1} pacientes a la vez.",
+"CHW episode": "Episodio con el/la promotor(a) de salud",
+"CHW episode (Tier {0})": "Episodio con el/la promotor(a) de salud (Nivel {0})",
+"CHW episode open": "Episodio con el/la promotor(a) de salud abierto",
+"CHW episode, then volunteer": "Episodio con el/la promotor(a) de salud, luego voluntario",
+"CHW episodes": "Episodios con el/la promotor(a) de salud",
+"CHW for {0}": "Promotor(a) de salud para {0}",
+"CHW mileage per year, dollars": "Millaje del/de la promotor(a) de salud por año, dólares",
+"CHW places open": "Lugares libres con los promotores de salud",
+"CHW salary and benefits per year, dollars": "Sueldo y prestaciones del/de la promotor(a) de salud por año, dólares",
+"CHWs": "Promotores de salud",
 "Hearing aids (over the counter)": "Audífonos (de venta sin receta)",
 "Hearing check": "Revisión del oído",
 "Hearing.": "Oído.",
@@ -1779,7 +1789,7 @@ const ES={
 "Home described as cluttered, unlit, or unsafe underfoot": "Casa descrita como desordenada, oscura o con riesgo de tropezar",
 "Home not cool enough in summer": "La casa no se mantiene fresca en verano",
 "Home not warm enough in winter": "La casa no se mantiene caliente en invierno",
-"Home readings taken by the CHW.": "Lecturas tomadas en casa por el trabajador de salud.",
+"Home readings taken by the CHW.": "Lecturas tomadas en casa por el/la promotor(a) de salud.",
 "Home repairs and safety fittings for the hosts' volunteer handyman teams, from No answers on the home safety and heating checks.": "Reparaciones y accesorios de seguridad para los equipos voluntarios de reparación de los anfitriones, a partir de las respuestas No en las revisiones de seguridad en el hogar y de calefacción.",
 "Home safety and safe temperatures": "Seguridad en el hogar y temperaturas seguras",
 "Home safety check": "Revisión de seguridad en el hogar",
@@ -1793,9 +1803,9 @@ const ES={
 "Hospital or emergency department discharge": "Alta del hospital o de urgencias",
 "Host": "Anfitrión",
 "Hours": "Horas",
-"How many more patients the CHWs can take today.": "Cuántos pacientes más pueden aceptar hoy los trabajadores de salud.",
+"How many more patients the CHWs can take today.": "Cuántos pacientes más pueden aceptar hoy los promotores de salud.",
 "How many people aged {0} or older live here?": "¿Cuántas personas de {0} años o más viven aquí?",
-"How much of what the CHWs cost is paid for by billing.": "Qué parte del costo de los trabajadores de salud se paga con la facturación.",
+"How much of what the CHWs cost is paid for by billing.": "Qué parte del costo de los promotores de salud se paga con la facturación.",
 "How often": "Frecuencia",
 "Hunger Vital Sign, published wording (© {0} Hager, Quigg and Children's HealthWatch": "Signo Vital del Hambre, redacción publicada (© {0} Hager, Quigg y Children's HealthWatch",
 "Hypertension": "Hipertensión",
@@ -1815,7 +1825,7 @@ const ES={
 "If you pass a home that has no number on your list, add it and record it like any other.": "Si pasa por una casa que no tiene número en su lista, agréguela y regístrela como cualquier otra.",
 "If you use insulin": "Si usa insulina",
 "Immunization": "Vacunación",
-"In a CHW episode now": "En un episodio con el trabajador de salud ahora",
+"In a CHW episode now": "En un episodio con el/la promotor(a) de salud ahora",
 "In a usual week, is there someone you talk with most days?": "En una semana normal, ¿hay alguien con quien hable casi todos los días?",
 "In the past two years, have you lost a spouse, or someone who helped look after you?": "En los últimos dos años, ¿perdió a su esposo o esposa, o a alguien que le ayudaba a cuidarse?",
 "In the past {0} months, did the food you bought run out before you had money to buy more?": "En los últimos {0} meses, ¿se le acabó la comida que compró antes de tener dinero para comprar más?",
@@ -1845,7 +1855,7 @@ const ES={
 "It is now on the clinic's To do list.": "Ahora está en la lista de pendientes de la clínica.",
 "It is on your call-back list (visit {0} of {1}).": "Está en su lista para volver a pasar (visita {0} de {1}).",
 "It is scored, so Yes is not always the safe answer.": "Tiene puntaje, así que Sí no siempre es la respuesta sin riesgo.",
-"It is the hours logged against a barrier in a patient's plan, divided by paid hours ({0} a month for each worker, set in Settings).": "Son las horas registradas en una barrera del plan del paciente, divididas entre las horas pagadas ({0} al mes por trabajador, fijadas en Configuración).",
+"It is the hours logged against a barrier in a patient's plan, divided by paid hours ({0} a month for each worker, set in Settings).": "Son las horas registradas en una barrera del plan del paciente, divididas entre las horas pagadas ({0} al mes por promotor(a), fijadas en Configuración).",
 "It takes about five minutes, you can skip any question, and you can say no.\"": "Toma unos cinco minutos, puede saltarse cualquier pregunta y puede decir que no.\"",
 "Item": "Artículo",
 "Items delivered": "Artículos entregados",
@@ -2052,7 +2062,7 @@ const ES={
 "Over the past month, has your sight stayed the same?": "En el último mes, ¿su vista ha seguido igual?",
 "PHQ-{0} of {1} or above with no treatment started": "PHQ-{0} de {1} o más sin tratamiento iniciado",
 "PHQ-{0} score {1} of {2}": "Puntaje PHQ-{0}: {1} de {2}",
-"Paid hours per CHW per month": "Horas pagadas por trabajador de salud al mes",
+"Paid hours per CHW per month": "Horas pagadas por promotor(a) de salud al mes",
 "Paper form": "Formulario en papel",
 "Paper form entered for {0} (visit of {1} by {2}).": "Formulario en papel registrado para {0} (visita del {1} por {2}).",
 "Paper forms": "Formularios en papel",
@@ -2065,10 +2075,10 @@ const ES={
 "Patient asked to stop": "El paciente pidió terminar",
 "Patient pays about ${0} to ${1} a month": "El paciente paga de ${0} a ${1} al mes aproximadamente",
 "Patients": "Pacientes",
-"Patients already in a CHW episode are not listed.": "No aparecen los pacientes que ya están en un episodio con el trabajador de salud.",
+"Patients already in a CHW episode are not listed.": "No aparecen los pacientes que ya están en un episodio con el/la promotor(a) de salud.",
 "Patients at one time": "Pacientes a la vez",
 "Patients billed": "Pacientes facturados",
-"Patients in a {0}-day CHW episode today, against the most the workers can carry at {1} each.": "Pacientes hoy en un episodio de {0} días con el trabajador de salud, frente al máximo que pueden llevar los trabajadores a {1} cada uno.",
+"Patients in a {0}-day CHW episode today, against the most the workers can carry at {1} each.": "Pacientes hoy en un episodio de {0} días con el/la promotor(a) de salud, frente al máximo que pueden llevar los promotores a {1} cada uno.",
 "Patients in an episode": "Pacientes en un episodio",
 "Patients who can be billed": "Pacientes que se pueden facturar",
 "Patients with any time this month logged against a barrier in their plan, whether or not it reaches the {0} minutes needed to bill.": "Pacientes con algún tiempo registrado este mes en una barrera de su plan, lleguen o no a los {0} minutos necesarios para facturar.",
@@ -2129,7 +2139,7 @@ const ES={
 "Referral checklist scheduled for the next visit": "Lista de referencia programada para la próxima visita",
 "Referral checklists": "Listas de referencia",
 "Referral saved for {0}.": "Referencia guardada para {0}.",
-"Referral sent to the CHW team with this form attached.": "Referencia enviada al equipo de trabajadores de salud con este formulario adjunto.",
+"Referral sent to the CHW team with this form attached.": "Referencia enviada al equipo de promotores de salud con este formulario adjunto.",
 "Referrals and routing": "Referencias y destino",
 "Referred by the clinic on {0}.": "Referido por la clínica el {0}.",
 "Referred to the Diabetes Prevention Program": "Referido al Programa de Prevención de la Diabetes",
@@ -2183,9 +2193,9 @@ const ES={
 "Settings": "Configuración",
 "Several days": "Varios días",
 "Sex": "Sexo",
-"Share of CHW cost covered": "Parte del costo de los trabajadores de salud que se cubre",
-"Share of CHW cost covered is the amount expected to be collected ({0}% of the allowed amount) divided by the loaded cost of the CHWs (${1} a year each: salary, mileage, supervision and overhead, set in Settings).": "La parte del costo de los trabajadores de salud que se cubre es el monto que se espera cobrar ({0}% del monto permitido) dividido entre el costo total de los trabajadores de salud (${1} al año cada uno: sueldo, millaje, supervisión y gastos generales, fijados en Configuración).",
-"Share of CHW cost covered, {0}": "Parte del costo de los trabajadores de salud que se cubre, {0}",
+"Share of CHW cost covered": "Parte del costo de los promotores de salud que se cubre",
+"Share of CHW cost covered is the amount expected to be collected ({0}% of the allowed amount) divided by the loaded cost of the CHWs (${1} a year each: salary, mileage, supervision and overhead, set in Settings).": "La parte del costo de los promotores de salud que se cubre es el monto que se espera cobrar ({0}% del monto permitido) dividido entre el costo total de los promotores de salud (${1} al año cada uno: sueldo, millaje, supervisión y gastos generales, fijados en Configuración).",
+"Share of CHW cost covered, {0}": "Parte del costo de los promotores de salud que se cubre, {0}",
 "Share of paid hours": "Parte de las horas pagadas",
 "Share of the allowed amount expected to be collected, %": "Parte del monto permitido que se espera cobrar, %",
 "Share of the allowed amount paid by Medicare, %": "Parte del monto permitido que paga Medicare, %",
@@ -2220,7 +2230,7 @@ const ES={
 "Submitted today": "Enviada hoy",
 "Submitted {0}": "Enviada el {0}",
 "Supervision": "Supervisión",
-"Supervision per CHW per year, dollars": "Supervisión por trabajador de salud por año, dólares",
+"Supervision per CHW per year, dollars": "Supervisión por promotor(a) de salud por año, dólares",
 "Supervision, training and other work (hours)": "Supervisión, capacitación y otro trabajo (horas)",
 "TCM": "TCM",
 "Taken": "Tomada",
@@ -2233,19 +2243,19 @@ const ES={
 "Teeth or dentures prevent normal eating": "Los dientes o la dentadura no le dejan comer normalmente",
 "Tell the person that the clinic can offer a blood test for diabetes, and encourage them to have it.": "Dígale a la persona que la clínica le puede ofrecer un análisis de sangre para la diabetes, y anímela a hacérselo.",
 "That was visit {0}, so the address is closed as no contact.": "Esa fue la visita {0}, así que la dirección se cierra como sin contacto.",
-"The Project Calculator has no line for supervising CHWs, so this starts at zero.": "La Calculadora del Proyecto no tiene una línea para supervisar a los trabajadores de salud, así que empieza en cero.",
+"The Project Calculator has no line for supervising CHWs, so this starts at zero.": "La Calculadora del Proyecto no tiene una línea para supervisar a los promotores de salud, así que empieza en cero.",
 "The address list is incomplete.": "La lista de direcciones está incompleta.",
-"The aim is {0} patients for each worker at one time, which is also the upper limit.": "La meta es {0} pacientes por trabajador a la vez, que también es el límite.",
+"The aim is {0} patients for each worker at one time, which is also the upper limit.": "La meta es {0} pacientes por promotor(a) a la vez, que también es el límite.",
 "The app adds them up when the form is entered.": "La aplicación los suma cuando se registra el formulario.",
 "The app decides what is flagged, as it does for a visit recorded on a phone.": "La aplicación decide qué se señala, igual que con una visita anotada en un teléfono.",
 "The app decides what is flagged.": "La aplicación decide qué se señala.",
 "The app flags the score for the clinic.": "La aplicación señala el puntaje a la clínica.",
-"The app flags what needs to be seen for the coordinator, the CHW or the clinic.": "La aplicación señala lo que debe ver el coordinador, el trabajador de salud o la clínica.",
+"The app flags what needs to be seen for the coordinator, the CHW or the clinic.": "La aplicación señala lo que debe ver el coordinador, el/la promotor(a) de salud o la clínica.",
 "The app then decides what is flagged, as it does for a visit recorded on a phone.": "Luego la aplicación decide qué se señala, igual que con una visita anotada en un teléfono.",
 "The average number of patients in an episode on each day of the month.": "El número promedio de pacientes en un episodio cada día del mes.",
 "The billing figures in this example are generated, not results from a real program.": "Las cifras de facturación de este ejemplo son generadas, no resultados de un programa real.",
 "The billing practitioner's time is not included, because that cost sits with the clinic.": "No se incluye el tiempo del profesional que factura, porque ese costo lo asume la clínica.",
-"The bottom is the loaded cost of the workers: salary and benefits (${0}), mileage (${1}), supervision (${2}) and {3}% overhead, or ${4} a year for each worker.": "Abajo está el costo total de los trabajadores: sueldo y prestaciones (${0}), millaje (${1}), supervisión (${2}) y {3}% de gastos generales, o ${4} al año por trabajador.",
+"The bottom is the loaded cost of the workers: salary and benefits (${0}), mileage (${1}), supervision (${2}) and {3}% overhead, or ${4} a year for each worker.": "Abajo está el costo total de los promotores: sueldo y prestaciones (${0}), millaje (${1}), supervisión (${2}) y {3}% de gastos generales, o ${4} al año por promotor(a).",
 "The calculator's default is ${0}.": "El valor predeterminado de la calculadora es ${0}.",
 "The census of the three communities took place before this example begins, so it is not shown.": "El censo de las tres comunidades se hizo antes del comienzo de este ejemplo, así que no se muestra.",
 "The checklist says that most flagged patients belong with a volunteer visitor.": "La lista indica que la mayoría de los pacientes señalados corresponden a un voluntario visitador.",
@@ -2261,7 +2271,7 @@ const ES={
 "The example data are generated and are not results, and they include Medicare billing only.": "Los datos de ejemplo son generados y no son resultados, e incluyen solo la facturación a Medicare.",
 "The first home visit has not been made.": "No se ha hecho la primera visita a domicilio.",
 "The flags are real but the patient is stable.": "Las alertas son reales pero el paciente está estable.",
-"The CHW may": "El trabajador de salud puede",
+"The CHW may": "El/La promotor(a) de salud puede",
 "The household": "El hogar",
 "The limit is {0} at one time.": "El límite es {0} a la vez.",
 "The mark shows the target of {0}% of enrolled elders visited in the month.": "La marca muestra la meta de {0}% de las personas mayores inscritas visitadas en el mes.",
@@ -2271,14 +2281,14 @@ const ES={
 "The patient has been told a {0}% coinsurance applies (or is covered or discounted in their case), and that only one practitioner per month may bill for it.": "Se le dijo al paciente que se aplica un coseguro del {0}% (o que en su caso está cubierto o con descuento), y que solo un profesional por mes puede facturarlo.",
 "The pitch deck plans on {0}% and treats about {1}% as the floor below which the paid tier does not cover its cost.": "La presentación del proyecto planea un {0}% y considera alrededor de {1}% como el mínimo por debajo del cual el nivel pagado no cubre su costo.",
 "The pitch deck plans on {0}% and treats about {1}% as the floor.": "La presentación del proyecto planea un {0}% y considera alrededor de {1}% como el mínimo.",
-"The planning figure is {0}% of a CHW's paid hours billed.": "La cifra de planificación es que se facture el {0}% de las horas pagadas de un trabajador de salud.",
+"The planning figure is {0}% of a CHW's paid hours billed.": "La cifra de planificación es que se facture el {0}% de las horas pagadas de un(a) promotor(a) de salud.",
 "The practitioner must review it and add it to the plan before these minutes can be counted.": "El profesional debe revisarla y agregarla al plan antes de que se puedan contar estos minutos.",
 "The practitioner's time at the clinic is not included.": "No se incluye el tiempo del profesional en la clínica.",
 "The rates (${0} and ${1}) are {2} national figures before geographic adjustment, set in Settings.": "Las tarifas (${0} y ${1}) son cifras nacionales de {2} antes del ajuste geográfico, fijadas en Configuración.",
 "The rest are reviewed at the monthly Care Group meeting.": "Las demás se revisan en la reunión mensual del Grupo de Cuidado.",
 "The rest is the patient's coinsurance, which Medicaid covers for dual-eligible patients and the sliding-fee discount reduces for others.": "El resto es el coseguro del paciente, que Medicaid cubre para los pacientes con doble elegibilidad y que el descuento según ingresos reduce para los demás.",
-"The share of paid hours is countable hours divided by paid hours ({0} a month for each CHW, set in Settings).": "La parte de las horas pagadas son las horas contables divididas entre las horas pagadas ({0} al mes por trabajador de salud, fijadas en Configuración).",
-"The share of the CHWs' paid hours that can be billed to Medicare.": "La parte de las horas pagadas de los trabajadores de salud que se puede facturar a Medicare.",
+"The share of paid hours is countable hours divided by paid hours ({0} a month for each CHW, set in Settings).": "La parte de las horas pagadas son las horas contables divididas entre las horas pagadas ({0} al mes por promotor(a) de salud, fijadas en Configuración).",
+"The share of the CHWs' paid hours that can be billed to Medicare.": "La parte de las horas pagadas de los promotores de salud que se puede facturar a Medicare.",
 "The test is not needed.": "No hace falta la prueba.",
 "The three communities, the census area and every house position are fictitious.": "Las tres comunidades, la zona del censo y la ubicación de cada casa son ficticias.",
 "The top of the fraction is the amount expected to be collected: {0}% of the Medicare allowed amount.": "Arriba está el monto que se espera cobrar: el {0}% del monto permitido por Medicare.",
@@ -2308,12 +2318,12 @@ const ES={
 "Tick a condition in Step {0} to see its questions.": "Marque una condición en el Paso {0} para ver sus preguntas.",
 "Tick every condition that is active and documented today": "Marque cada condición activa y documentada hoy",
 "Tick every one that applies.": "Marque todas las que correspondan.",
-"Time a CHW logged against a barrier that is in the patient's plan.": "Tiempo que un trabajador de salud registró en una barrera que está en el plan del paciente.",
+"Time a CHW logged against a barrier that is in the patient's plan.": "Tiempo que un(a) promotor(a) de salud registró en una barrera que está en el plan del paciente.",
 "Time log": "Registro de tiempo",
-"Time logged against a barrier that the CHW found after the first clinic visit.": "Tiempo registrado en una barrera que el trabajador de salud encontró después de la primera visita a la clínica.",
+"Time logged against a barrier that the CHW found after the first clinic visit.": "Tiempo registrado en una barrera que el/la promotor(a) de salud encontró después de la primera visita a la clínica.",
 "Time logged in December {0}": "Tiempo registrado en diciembre de {0}",
 "Time not tied to one patient": "Tiempo no ligado a un paciente",
-"Time on a barrier that the CHW found later is held until the practitioner reviews it.": "El tiempo en una barrera que el trabajador de salud encontró después queda en espera hasta que el profesional la revise.",
+"Time on a barrier that the CHW found later is held until the practitioner reviews it.": "El tiempo en una barrera que el/la promotor(a) de salud encontró después queda en espera hasta que el profesional la revise.",
 "To do": "Pendientes",
 "To do next": "Lo siguiente",
 "To keep watching": "Para seguir observando",
@@ -2404,7 +2414,7 @@ const ES={
 "Weight loss of {0}% or more in the past {1} months": "Pérdida de peso del {0}% o más en los últimos {1} meses",
 "Weight:": "Peso:",
 "Were supplies restocked?": "¿Se repusieron los materiales?",
-"What a CHW costs (from the Project Calculator)": "Lo que cuesta un trabajador de salud (de la Calculadora del Proyecto)",
+"What a CHW costs (from the Project Calculator)": "Lo que cuesta un(a) promotor(a) de salud (de la Calculadora del Proyecto)",
 "What happened at each address": "Lo que pasó en cada dirección",
 "What happened at this address?": "¿Qué pasó en esta dirección?",
 "What kind of work was this?": "¿Qué tipo de trabajo fue?",
@@ -2425,7 +2435,7 @@ const ES={
 "Who was found": "A quién se encontró",
 "Why is the episode closing?": "¿Por qué se cierra el episodio?",
 "With": "Con",
-"With a CHW": "Con un trabajador de salud",
+"With a CHW": "Con un(a) promotor(a) de salud",
 "With a patient, not tied to a countable barrier (hours)": "Con un paciente, no ligado a una barrera contable (horas)",
 "With something flagged": "Con algo señalado",
 "With the clinic": "Con la clínica",
@@ -2437,7 +2447,7 @@ const ES={
 "Without shoes, as the person tells you or as measured.": "Sin zapatos, según lo que diga la persona o medido.",
 "Wording and urgent lines are drafts, for clinical review.": "La redacción y las líneas urgentes son borradores, para revisión clínica.",
 "Work": "Trabajo",
-"Work by the CHW, most recent first": "Trabajo del trabajador de salud, el más reciente primero",
+"Work by the CHW, most recent first": "Trabajo del/de la promotor(a) de salud, el más reciente primero",
 "Work list": "Lista de trabajos",
 "Work now": "Trabajo ahora",
 "Workers": "Trabajadores",
@@ -2449,7 +2459,7 @@ const ES={
 "You do not need to do anything else.": "No tiene que hacer nada más.",
 "You may": "Puede",
 "You now have {0} of {1} patients.": "Ahora tiene {0} de {1} pacientes.",
-"You see them here and need not act unless the CHW asks.": "Las ve aquí y no tiene que actuar a menos que el trabajador de salud se lo pida.",
+"You see them here and need not act unless the CHW asks.": "Las ve aquí y no tiene que actuar a menos que el/la promotor(a) de salud se lo pida.",
 "Youngest age enrolled": "Edad mínima para inscribirse",
 "Youngest age listed in the census": "Edad mínima para la lista del censo",
 "Your own observation": "Su propia observación",
@@ -2481,8 +2491,8 @@ const ES={
 "attach to an active condition": "vincular a una condición activa",
 "call the coordinator now.": "llame ahora al coordinador.",
 "call today": "llame hoy",
-"call {0}, the CHW visiting this person, now.": "llame ahora a {0}, el trabajador de salud que visita a esta persona.",
-"capacity at {0} per CHW": "capacidad de {0} por trabajador de salud",
+"call {0}, the CHW visiting this person, now.": "llame ahora a {0}, el/la promotor(a) de salud que visita a esta persona.",
+"capacity at {0} per CHW": "capacidad de {0} por promotor(a) de salud",
 "confirm permission before real use)": "confirme el permiso antes de usarlo en la práctica)",
 "confirm, and call the clinical supervisor if the reading or the answers call for it.": "confirme, y llame al supervisor clínico si la lectura o las respuestas lo requieren.",
 "copied to you": "con copia para usted",
@@ -2596,7 +2606,7 @@ const ES={
 "{0} barrier flagged on this form.": "{0} barrera señalada en este formulario.",
 "{0} barriers are in the plan.": "{0} barreras están en el plan.",
 "{0} barriers flagged on this form.": "{0} barreras señaladas en este formulario.",
-"{0} barriers were found by a CHW after the initiating visit: {1} added to the plan, {2} not added, {3} waiting for review.": "Un trabajador de salud encontró {0} barreras después de la visita inicial: {1} agregadas al plan, {2} no agregadas, {3} en espera de revisión.",
+"{0} barriers were found by a CHW after the initiating visit: {1} added to the plan, {2} not added, {3} waiting for review.": "Un(a) promotor(a) de salud encontró {0} barreras después de la visita inicial: {1} agregadas al plan, {2} no agregadas, {3} en espera de revisión.",
 "{0} can see that you have acted.": "{0} puede ver que usted actuó.",
 "{0} checklists": "{0} listas",
 "{0} checklists completed at initiating visits.": "{0} listas completadas en visitas iniciales.",
@@ -2610,7 +2620,7 @@ const ES={
 "{0} for the {1} people who said yes so far, at {2} elders for each volunteer.": "{0} para las {1} personas que han dicho que sí hasta ahora, a {2} personas mayores por voluntario.",
 "{0} ft {1} in": "{0} pies {1} pulg.",
 "{0} have waited more than a month": "{0} han esperado más de un mes",
-"{0} CHW places are open": "Hay {0} lugares libres con los trabajadores de salud",
+"{0} CHW places are open": "Hay {0} lugares libres con los promotores de salud",
 "{0} houses shown.": "{0} casas en el mapa.",
 "{0} in an episode now.": "{0} en un episodio ahora.",
 "{0} is Medicare's payment alone.": "{0} es solo el pago de Medicare.",
@@ -2630,7 +2640,7 @@ const ES={
 "{0} of {1} is the published line for high risk of prediabetes.": "{0} de {1} es la línea publicada de riesgo alto de prediabetes.",
 "{0} of {1} patients": "{0} de {1} pacientes",
 "{0} on {1}, then {2}": "{0} el {1}, luego {2}",
-"{0} patients for each CHW": "{0} pacientes por trabajador de salud",
+"{0} patients for each CHW": "{0} pacientes por promotor(a) de salud",
 "{0} patients written to silver-chi-billing-{1}.csv.": "{0} pacientes escritos en silver-chi-billing-{1}.csv.",
 "{0} people aged {1} or older listed, {2} would like visits.": "{0} personas de {1} años o más en la lista, {2} quieren visitas.",
 "{0} people.": "{0} personas.",
@@ -2674,7 +2684,7 @@ const ES={
 "Fan ({0})": "Ventilador ({0})",
 "Scales ({0})": "Báscula ({0})",
 "Hearing aids (over the counter) ({0})": "Audífonos (de venta sin receta) ({0})",
-"Handed back from the CHW": "Traspasado por el trabajador de salud",
+"Handed back from the CHW": "Traspasado por el/la promotor(a) de salud",
 "No referral checklist yet": "Todavía sin lista de referencia",
 "Start the referral checklist": "Empezar la lista de referencia",
 "Thermometer reading, if taken:": "Lectura del termómetro, si se tomó:",
@@ -2690,7 +2700,7 @@ const ES={
 "south": "sur",
 "north ranches": "ranchos del norte",
 "Spanish: draft translation, pending review by native speakers.": "Español: traducción preliminar, pendiente de revisión por hablantes nativos.",
-"Authorizes CHW home visits billable to Medicare or New Mexico Medicaid.": "Autoriza visitas a domicilio del trabajador de salud que se pueden facturar a Medicare o a Medicaid de Nuevo México.",
+"Authorizes CHW home visits billable to Medicare or New Mexico Medicaid.": "Autoriza visitas a domicilio del/de la promotor(a) de salud que se pueden facturar a Medicare o a Medicaid de Nuevo México.",
 "Full-benefit New Mexico Medicaid (Turquoise Care or fee-for-service)?": "¿Medicaid de Nuevo México con beneficios completos (Turquoise Care o pago por servicio)?",
 "Limited-benefit categories are not covered.": "Las categorías de beneficios limitados no están cubiertas.",
 "Check eligibility on the Medicaid portal before each service.": "Verifique la elegibilidad en el portal de Medicaid antes de cada servicio.",
@@ -2698,10 +2708,10 @@ const ES={
 "Billable to New Mexico Medicaid: CPT {0}, each {1} minutes, up to {2} units in any {3} days without prior authorization.": "Facturable a Medicaid de Nuevo México: CPT {0}, cada {1} minutos, hasta {2} unidades en cualquier período de {3} días sin autorización previa.",
 "No coinsurance.": "Sin coseguro.",
 "The diagnosis on the claim must be a Z-code from Appendix A of the Health Care Authority's supplement.": "El diagnóstico de la reclamación debe ser un código Z del Apéndice A del suplemento de la Health Care Authority.",
-"The coverage check is not complete, so CHW visits would not be billable to Medicare or Medicaid.": "La revisión de cobertura no está completa, así que las visitas del trabajador de salud no se podrían facturar a Medicare ni a Medicaid.",
+"The coverage check is not complete, so CHW visits would not be billable to Medicare or Medicaid.": "La revisión de cobertura no está completa, así que las visitas del/de la promotor(a) de salud no se podrían facturar a Medicare ni a Medicaid.",
 "Stop here and route to the volunteer tier.": "Pare aquí y envíelo al nivel de voluntarios.",
 "The visit may still be worth making.": "Aun así, la visita puede valer la pena.",
-"For a patient with Medicare, Medicare is billed first, under the CHI codes; New Mexico Medicaid pays CHW time only for full-benefit members without Medicare.": "Para un paciente con Medicare, se factura primero a Medicare con los códigos CHI; Medicaid de Nuevo México paga el tiempo del trabajador de salud solo a los miembros con beneficios completos y sin Medicare.",
+"For a patient with Medicare, Medicare is billed first, under the CHI codes; New Mexico Medicaid pays CHW time only for full-benefit members without Medicare.": "Para un paciente con Medicare, se factura primero a Medicare con los códigos CHI; Medicaid de Nuevo México paga el tiempo del/de la promotor(a) de salud solo a los miembros con beneficios completos y sin Medicare.",
 "Medicare: Community Health Integration (CHI).": "Medicare: Integración de Salud Comunitaria (CHI).",
 "New Mexico Medicaid, for full-benefit members without Medicare: CPT {0}, each {1} minutes on a day of service, up to {2} units in any {3} days without prior authorization.": "Medicaid de Nuevo México, para miembros con beneficios completos y sin Medicare: CPT {0}, cada {1} minutos en un día de servicio, hasta {2} unidades en cualquier período de {3} días sin autorización previa.",
 "Medicaid": "Medicaid",
@@ -2722,7 +2732,7 @@ const ES={
 "An FQHC bills these on a CMS-{0}, apart from its encounter rate.": "Un FQHC los factura en un formulario CMS-{0}, aparte de su tarifa por encuentro.",
 "They include Medicare (CHI codes) and New Mexico Medicaid (CPT {0}) at the rates in Settings, which are not yet confirmed.": "Incluyen Medicare (códigos CHI) y Medicaid de Nuevo México (CPT {0}) con las tarifas de Configuración, que aún no están confirmadas.",
 "The example data are generated and are not results.": "Los datos de ejemplo son generados y no son resultados.",
-"Share of CHW cost covered is the amount expected to be collected ({0}% of the Medicare allowed amount, and all of the Medicaid amount, which has no coinsurance) divided by the loaded cost of the CHWs (${1} a year each: salary, mileage, supervision and overhead, set in Settings).": "La parte del costo de los trabajadores de salud que se cubre es el monto que se espera cobrar ({0}% del monto permitido por Medicare, y todo el monto de Medicaid, que no tiene coseguro) dividido entre el costo total de los trabajadores de salud (${1} al año cada uno: sueldo, millaje, supervisión y gastos generales, fijados en Configuración).",
+"Share of CHW cost covered is the amount expected to be collected ({0}% of the Medicare allowed amount, and all of the Medicaid amount, which has no coinsurance) divided by the loaded cost of the CHWs (${1} a year each: salary, mileage, supervision and overhead, set in Settings).": "La parte del costo de los promotores de salud que se cubre es el monto que se espera cobrar ({0}% del monto permitido por Medicare, y todo el monto de Medicaid, que no tiene coseguro) dividido entre el costo total de los promotores de salud (${1} al año cada uno: sueldo, millaje, supervisión y gastos generales, fijados en Configuración).",
 "New Mexico Medicaid billing": "Facturación a Medicaid de Nuevo México",
 "Rate per unit, dollars": "Tarifa por unidad, dólares",
 "Minutes in a unit": "Minutos por unidad",
@@ -2837,7 +2847,7 @@ const ES={
 "Household": "Hogar",
 "Person to interview": "Persona que se entrevista",
 "Every household in your part of the sample has been visited.": "Se ha visitado cada hogar de su parte de la muestra.",
-"The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, CHWs and the clinic never see them.": "La encuesta es independiente de las visitas. Sus respuestas llegan solo al administrador; el coordinador ve solo los resultados y las llamadas que una persona pide. Los voluntarios, los trabajadores de salud y la clínica nunca las ven.",
+"The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, CHWs and the clinic never see them.": "La encuesta es independiente de las visitas. Sus respuestas llegan solo al administrador; el coordinador ve solo los resultados y las llamadas que una persona pide. Los voluntarios, los promotores de salud y la clínica nunca las ven.",
 "The tablet chose": "La tableta escogió",
 "{0} years, woman": "{0} años, mujer",
 "{0} years, man": "{0} años, hombre",
@@ -3046,7 +3056,7 @@ const ES={
 "This tablet now has no connection.": "Esta tableta ya no tiene conexión.",
 "Census door": "Puerta del censo",
 "Survey interview": "Entrevista de la encuesta",
-"CHW visit": "Visita del trabajador de salud",
+"CHW visit": "Visita del/de la promotor(a) de salud",
 "Flag closed": "Alerta cerrada",
 "Vaccine gap closed": "Falta de vacuna cerrada",
 "Diabetes test result recorded": "Resultado de la prueba de diabetes registrado",
@@ -3055,7 +3065,16 @@ const ES={
 "Plan decision": "Decisión sobre el plan",
 "Survey call made": "Llamada de la encuesta hecha",
 "Handoff note": "Nota de traspaso",
-"Care Group meeting": "Reunión del Grupo de Cuidado"
+"Care Group meeting": "Reunión del Grupo de Cuidado",
+"Check the reading. The upper number must be between 60 and 300, and the lower between 30 and 200.": "Revise la lectura. El número de arriba debe estar entre 60 y 300, y el de abajo entre 30 y 200.",
+"Has the person fallen in the past month?": "¿Se ha caído la persona en el último mes?",
+"At a first visit, ask: Has the person fallen in the past month?": "En una primera visita, pregunte: ¿Se ha caído la persona en el último mes?",
+"Asked at the first visit: a fall in the past month": "Preguntado en la primera visita: una caída en el último mes",
+"Save the visit now and make the call.": "Guarde la visita ahora y haga la llamada.",
+"The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.": "Las demás preguntas y las revisiones que tocan hoy pueden esperar. Lo que no se conteste queda en la lista para la próxima visita.",
+"In this example the position is made up: the device is not asked where it is.": "En este ejemplo la posición es inventada: no se le pregunta al dispositivo dónde está.",
+"They stay on the list for the next visit.": "Quedan en la lista para la próxima visita.",
+"Because of the urgent finding, the checks due today were set aside": "Por el hallazgo urgente, las revisiones que tocaban hoy se dejaron para después"
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};
@@ -3130,7 +3149,7 @@ function vTodo(){
   h+='<div class="grid">'+stat("Safety concerns",safe.length)+stat("Barriers to review",rev.length)+stat("Flags from volunteers",fl.length)+stat("CHW places open",placesOpen(),"aim: "+CFG.caseMax+" patients for each CHW")+S.w.filter(w=>w.role==="chw").map(w=>{const n=openOf(w.id).length;return stat(w.name,n+" of "+CFG.caseMax,"patients in an episode now");}).join("")+"</div>";
   for(const a of safe){const p=IX.p[a.p];h+='<div class="card task p1"><h3>Safety concern reported the same day</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p>"+esc(a.safeNote)+"</p><p class='small muted'>Reported by "+esc(IX.w[a.chw].name)+" at a "+a.kind.toLowerCase()+" on "+fmtD(a.d)+'.</p><div class="row"><button class="pri" data-act="ack" data-id="'+a.id+'">I have seen this and acted</button></div></div>';}
   for(const b of rev){const p=IX.p[b.p],m=sum(S.t.filter(r=>r.b===b.id).map(r=>r.min));
-    h+='<div class="card task p2"><h3>Barrier found by the CHW: review needed</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p><b>"+esc(BAR[b.key].label)+"</b> ("+esc(BAR[b.key].code)+"), linked by the CHW to "+b.links.map(L=>L+" "+esc(COND[L][0])).join(", ")+".</p><p class='small muted'>Found by "+esc(IX.w[b.by].name)+" on "+fmtD(b.d)+". "+m+" minutes already logged against it cannot be counted until it is in the plan.</p>"+'<div class="row"><button class="pri" data-act="review" data-id="'+b.id+'" data-v="approved">Add to the plan</button><button data-act="review" data-id="'+b.id+'" data-v="declined">Do not add</button></div></div>';}
+    h+='<div class="card task p2"><h3>Barrier found by the CHW: review needed</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p><b>"+esc(BAR[b.key].label)+"</b> ("+esc(BAR[b.key].code)+"), linked by the CHW to "+b.links.map(L=>"<span>"+L+" "+esc(COND[L][0])+"</span>").join(", ")+".</p><p class='small muted'>Found by "+esc(IX.w[b.by].name)+" on "+fmtD(b.d)+". "+m+" minutes already logged against it cannot be counted until it is in the plan.</p>"+'<div class="row"><button class="pri" data-act="review" data-id="'+b.id+'" data-v="approved">Add to the plan</button><button data-act="review" data-id="'+b.id+'" data-v="declined">Do not add</button></div></div>';}
   for(const f of fl.slice(0,UI.all?999:6)){const p=IX.p[f.p],c=lastCk(p.id),recent=c&&diff(TODAY,c.d)<=CFG.noRepeat;
     h+='<div class="card task p'+(f.urg?1:3)+'"><h3>'+(f.urg?"Urgent · ":"")+'Flag from a volunteer visitor</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p><b>"+esc(FLAGS[f.type][0])+".</b>"+(f.detail?" "+esc(flagDetail(f)):"")+"</p><p class='small muted'>Recorded by "+esc(IX.w[f.by].name)+" on "+fmtD(f.d)+". Flagged for the clinic by the coordinator. The volunteer records, and does not interpret."+(recent?" This patient was seen here on "+fmtD(c.d)+".":"")+'</p><div class="row"><select id="fa_'+f.id+'"><option value="">Choose the action taken</option>'+["Appointment made","Called the patient","Refill sent to the pharmacy","Referral checklist scheduled for the next visit","Reviewed: no action needed"].map(x=>"<option>"+x+"</option>").join("")+'</select><button data-act="flagdone" data-id="'+f.id+'">Record the action</button></div></div>';}
   if(fl.length>6&&!UI.all)h+='<button data-act="all">Show all '+fl.length+" flags</button>";
@@ -3285,7 +3304,7 @@ function vMine(){const w=me(),open=openOf(w.id).sort((a,b)=>epDay(b)-epDay(a)),c
 function startWork(pid){UI.pid=pid;UI.F={t:"work",pid,d:TODAY,kind:null,min:{},res:[],newKey:"",newMin:"",newLink:[],other:"",travel:"",s:"",di:"",items:[],apps:[],appst:{},safety:null,safeNote:"",note:"",tried:false};UI.mode="work";}
 function workTot(F){const n=x=>Math.max(0,Math.round(+x||0));let plan=0,pend=0;for(const id in F.min){const b=IX.b[id];if(b.status==="review")pend+=n(F.min[id]);else plan+=n(F.min[id]);}pend+=F.newKey?n(F.newMin):0;return{plan,pend,other:n(F.other),travel:n(F.travel)};}
 const totHtml=F=>{const t=workTot(F);return"<b>"+t.plan+"</b> countable minutes"+(t.pend?", <b>"+t.pend+"</b> waiting for review":"")+(t.other?", <b>"+t.other+"</b> not tied to a barrier":"")+(t.travel?", <b>"+t.travel+"</b> travel":"")+"."};
-function bpNote(F){const s=+F.s,d=+F.di;if(!s||!d)return"";const B=CFG.bp;
+function bpNote(F){const s=+F.s,d=+F.di;if(!s||!d)return"";const B=CFG.bp;if(!okBp(s,d))return'<div class="note warn">'+BPRANGE+"</div>";
   if(s>=B.now[0]||d>=B.now[1])return'<div class="note bad"><b>'+s+"/"+d+": call the clinic now.</b> If the person has chest pain, weakness on one side, trouble speaking or a severe headache, call 911. Draft line, for clinical review.</div>";
   if(s>=B.report[0]||d>=B.report[1])return'<div class="note warn"><b>'+s+"/"+d+": report this reading to the clinic today.</b> Medication questions go to the pharmacist or the prescriber. Draft line, for clinical review.</div>";
   return'<div class="note">'+s+"/"+d+": below the reporting line. Write it on the wall log.</div>";}
@@ -3301,7 +3320,7 @@ function vWork(){const F=UI.F,p=IX.p[F.pid],e=openEp(p.id),c=IX.ck[e.ck],bs=S.b.
     +'<div class="minrow"><div class="grow"><b>Other time with or for this patient</b><div class="small muted">Not tied to a barrier. Not billable.</div></div>'+num("other",F.other,"min",84,1)+"</div>"
     +(home?'<div class="minrow"><div class="grow"><b>Travel for this visit</b><div class="small muted">Not billable. Logged so that the share of your hours that is billable can be measured.</div></div>'+num("travel",F.travel,"min",84,1)+"</div>":"")
     +'<p id="tot" class="small">'+totHtml(F)+"</p></div>";
-  if(home){h+='<div class="card">'+(c.cond.includes("A")?q("Blood pressure, if taken",'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="bpn">'+bpNote(F)+"</div>",T&&(!!F.s!==!!F.di),"Enter the reading exactly as the cuff shows it."):"")
+  if(home){h+='<div class="card">'+(c.cond.includes("A")?q("Blood pressure, if taken",'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="bpn">'+bpNote(F)+"</div>",T&&((!!F.s!==!!F.di)||(!!F.s&&!okBp(F.s,F.di))),"Enter the reading exactly as the cuff shows it."):"")
       +q("Items delivered today",multi("items",ITEMS.map(i=>[i,i]),F.items),false,"Tap each item left in the home. Leave blank if none.")+"</div>";}
   if(F.kind)h+='<div class="card">'+q("Applications and referrals started today",multi("apps",APPS.filter(a=>!S.app.some(x=>x.p===p.id&&x.type===a)).map(a=>[a,a]),F.apps),false,"Leave blank if none.")
     +(openApps.length?"<h3>Open applications</h3>"+openApps.map(a=>'<div class="minrow"><div class="grow"><b>'+esc(a.type)+'</b><div class="small muted">'+(a.status==="started"?"Started "+fmtD(a.d):"Submitted "+fmtD(a.sub))+"</div></div>"+seg("appst."+a.id,(a.status==="started"?[["submitted","Submitted today"]]:[]).concat([["approved","Approved"],["declined","Declined"]]),F.appst[a.id])+"</div>").join(""):"")+"</div>";
@@ -3310,7 +3329,7 @@ function vWork(){const F=UI.F,p=IX.p[F.pid],e=openEp(p.id),c=IX.ck[e.ck],bs=S.b.
   return h;}
 function saveWork(){const F=UI.F,p=IX.p[F.pid],e=openEp(p.id),c=IX.ck[e.ck],t=workTot(F),direct=F.kind&&F.kind!==KINDS[2],home=F.kind===KINDS[0],n=x=>Math.max(0,Math.round(+x||0));
   const needLink=F.newKey&&!BAR[F.newKey].cond&&c.cond.length>1&&!F.newLink.length;
-  if(!F.kind||!F.d||F.d>TODAY||F.d<e.start||!(t.plan+t.pend+t.other)||(direct&&(!F.safety||(F.safety==="y"&&!F.safeNote.trim())))||(home&&(!!F.s!==!!F.di))||needLink||(F.newKey&&!n(F.newMin))){F.tried=true;return render();}
+  if(!F.kind||!F.d||F.d>TODAY||F.d<e.start||!(t.plan+t.pend+t.other)||(direct&&(!F.safety||(F.safety==="y"&&!F.safeNote.trim())))||(home&&((!!F.s!==!!F.di)||(!!F.s&&!okBp(F.s,F.di))))||needLink||(F.newKey&&!n(F.newMin))){F.tried=true;return render();}
   const a={id:uid("a"),chw:UI.who,d:F.d,p:p.id,ep:e.id,kind:F.kind,items:home?F.items.slice():[],safety:direct?F.safety:"n",safeNote:F.safeNote.trim(),note:F.note.trim()};S.a.push(a);IX.a[a.id]=a;
   const row=(b,min,kind)=>{if(min>0)S.t.push({id:uid("t"),a:a.id,chw:UI.who,d:F.d,p:p.id,ep:e.id,kind:kind||F.kind,b,min});};
   for(const id in F.min)row(id,n(F.min[id]));
@@ -3402,7 +3421,7 @@ function render(){for(const k in MCU)delete MCU[k];const w=me(),y=window.scrollY
   $("#nav").innerHTML=tabs.map(t=>'<button class="tab'+(t[0]===UI.tab&&!UI.mode?" on":"")+'" data-tab="'+t[0]+'">'+t[1]+"</button>").join("");
   const V={todo:vTodo,newref:()=>{if(!UI.F||UI.F.t!=="ck")startCk("");return vCk();},patients:vPatients,billing:vBilling,reports:vReports,today:vToday,mine:vMine,time:vTime,workers:vWorkers,settings:vSettings,...XV};
   const M={person:vPerson,work:vWork,handoff:vHandoff,...XM};
-  const un=syncHide();try{$("#app").innerHTML=(ul==="es"?"":'<p class="draft chwdef">CHW here means a certified community health worker, promotora or tribal Community Health Representative (CHR).</p>')+(ul==="es"?'<p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();}finally{un();}translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
+  const un=syncHide();try{$("#app").innerHTML=(ul==="es"?"":'<p class="draft chwdef">CHW here means a certified community health worker, promotora or tribal Community Health Representative (CHR).</p>')+(ul==="es"?'<p class="draft notr">Promotor(a) de salud aquí incluye a los trabajadores comunitarios de salud certificados, las promotoras y los representantes comunitarios de salud tribales (CHR).</p><p class="draft notr">Traducción preliminar al español, pendiente de revisión por hablantes nativos de Nuevo México. Los instrumentos publicados (PHQ-2, Signo Vital del Hambre y la Prueba de riesgo de prediabetes) usan su versión oficial en español.</p>':"")+(UI.mode?M[UI.mode]:V[UI.tab])();}finally{un();}translateTree($("#nav"));translateTree($("#app"));translateTree($("#role"));if(UI.keep){window.scrollTo(0,y);UI.keep=false;}else window.scrollTo(0,0);mapMount();}
 function roleSel(){const g=(r,l)=>'<optgroup label="'+l+'">'+S.w.filter(w=>w.role===r).map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>";
   const vs=["v1","v13","v25"].map(id=>IX.w[id]);
   $("#role").innerHTML=g("clinic","Clinic")+g("chw","CHWs")+g("coord","Coordinator")+'<optgroup label="Volunteer visitors (one from each Care Group)">'+vs.map(w=>'<option value="'+w.id+'">'+esc(w.name)+"</option>").join("")+"</optgroup>"+g("enum","Enumerators (census and survey)")+g("admin","Administrator");$("#role").value=UI.who;}
@@ -3430,7 +3449,7 @@ document.addEventListener("click",e=>{const ib=e.target.closest("[data-info]");i
   if(A==="flagdone"){const f=S.flag.find(x=>x.id===d.id),v=$("#fa_"+d.id).value;if(!v){UI.note=["Choose the action taken before recording it.","warn"];UI.keep=true;return render();}f.status="done";f.done=TODAY;f.act=v;UI.note=["Recorded: "+v+"."];UI.keep=true;return render();}
   if(A==="addtime"){const F=UI.F;if(!F.kind||!(+F.min>0)||!F.d||F.d>TODAY){F.tried=true;UI.keep=true;return render();}S.t.push({id:uid("t"),chw:UI.who,d:F.d,p:null,kind:F.kind,min:Math.round(+F.min)});UI.note=[Math.round(+F.min)+" minutes of "+F.kind.toLowerCase()+" added."];UI.F=null;UI.ym=F.d.slice(0,7);return render();}});
 document.addEventListener("input",e=>{const el=e.target,d=el.dataset;if(el.type==="checkbox")return;
-  if(d.n&&UI.F){setPath(UI.F,d.n,el.value);if(d.live){const t=$("#tot");if(t)t.innerHTML=totHtml(UI.F);const b=$("#bpn");if(b)b.innerHTML=bpNote(UI.F);const vb=$("#vbpn");if(vb)vb.innerHTML=volBpNote(UI.F);const dn=$("#dmn");if(dn)dn.innerHTML=dmNote(UI.F);for(const x of [t,b,vb,dn])translateTree(x);}return;}
+  if(d.n&&UI.F){setPath(UI.F,d.n,el.value);if(d.live){const t=$("#tot");if(t)t.innerHTML=totHtml(UI.F);const b=$("#bpn");if(b)b.innerHTML=bpNote(UI.F);const vb=$("#vbpn");if(vb){vb.innerHTML=volBpNote(UI.F);const u=!!visitUrgent(UI.F);$("#vurg").hidden=!u;$("#vrest").hidden=u;}const dn=$("#dmn");if(dn)dn.innerHTML=dmNote(UI.F);for(const x of [t,b,vb,dn])translateTree(x);}return;}
   if(d.cfg){const v=+el.value;if(el.value!==""&&v>=0)setPath(CFG,d.cfg,v);return;}
   if(el.id==="q"){UI.q=el.value;UI.all=false;UI.keep=true;render();const n=$("#q");n.focus();n.setSelectionRange(n.value.length,n.value.length);}});
 document.addEventListener("change",e=>{const el=e.target,d=el.dataset;

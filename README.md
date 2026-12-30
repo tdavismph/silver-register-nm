@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.6. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.7. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -62,7 +62,16 @@ In this build the outbox is held in memory and lost when the page closes, like e
 
 ## Wording: CHW
 
-From build NM 0.6 the Tier 2 worker is called "CHW" throughout the English text, to match the New Mexico SILVER budget calculator. Here CHW means a certified community health worker, a promotora or a tribal Community Health Representative (CHR); a small line at the top of every screen says so. Earlier builds said "health worker". "Community health worker" is still written out where it appears in full, and one household survey question keeps "a doctor, nurse or health worker", because it is read aloud to the respondent. This was a change of wording only: no figure, rule or setting changed. The Spanish text is unchanged and still says "trabajador de salud"; its term is to be decided.
+From build NM 0.6 the Tier 2 worker is called "CHW" throughout the English text, to match the New Mexico SILVER budget calculator. Here CHW means a certified community health worker, a promotora or a tribal Community Health Representative (CHR); a small line at the top of every screen says so. Earlier builds said "health worker". "Community health worker" is still written out where it appears in full, and one household survey question keeps "a doctor, nurse or health worker", because it is read aloud to the respondent. This was a change of wording only: no figure, rule or setting changed. From build NM 0.7 the Spanish text says "promotor(a) de salud" (plural "promotores de salud"), with a line at the top of every Spanish screen saying that the term includes certified community health workers, promotoras and tribal Community Health Representatives.
+
+## Safety rules added in build NM 0.7
+
+These came from a review of the CMD Register against this one.
+
+- **A reading must be plausible.** A blood pressure outside 60 to 300 (upper) or 30 to 200 (lower) is refused at the volunteer visit and the CHW visit, as it already was at the census and the survey, so a typing slip cannot raise or hide a flag.
+- **An urgent finding does not wait for the rest of the form.** With a reading at the "call now" line, or a safety concern, the other questions and the checks due are set aside and the visit saves at once. Checks not done stay on the list for the next visit. Draft rule, for clinical review.
+- **The example never asks the device where it is.** The census "Record the location here" button makes up a position from the address list.
+- **First visit.** The fall question says "in the past month" at a first visit and "since your last visit" afterwards. The paper form carries both.
 
 ## Not yet in this build
 
@@ -73,6 +82,7 @@ These wait for agreements or decisions: an approach to tribal languages agreed w
 - `index.html` is the whole app. `build.sh` joins `src/style.css`, `src/data.js` (rules, settings, example data), `src/mapdata.js`, `src/vol.js` (the volunteer tier, the checks and the paper forms), `src/map.js`, `src/census.js`, `src/kpc.js` (the household survey), `src/sync.js` (the outbox), `src/i18n.js` and `src/es.js` (Spanish) and `src/ui.js` (screens).
 - `sw.js` keeps the app available offline. Change `VERSION` on every build. The North Carolina register is on the same web address, so this worker touches only stored copies whose names start with `silver-register-nm-`.
 - `tools/mapprep.js` makes `src/mapdata.js` from the US Census Bureau state outline (us-atlas) and Natural Earth roads.
-- `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`).
+- `test/run.js` opens every screen for every role at 390, 820 and 1100 pixels, runs the main flows, and fails if any North Carolina wording appears on a screen (`PW=<path to playwright> node test/run.js`). It also fails if the build number differs between the page, `sw.js` and this file.
+- `test/same.js` compares the full example data of this build with the last commit, or with another `index.html` given as an argument, and lists any collection that differs. Run it before every commit. `ALLOW="flag.detail"` leaves out fields that a build changes on purpose.
 
 The example data come from a seeded random-number generator, so every visitor sees the same fictitious program in its eighth month. The billing figures are generated and are not results.

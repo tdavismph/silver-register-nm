@@ -75,7 +75,7 @@ function visitFlags(v){const out=[],add=(type,detail,urg)=>out.push({type,detail
   if(v.bp){const prev=visitsOf(v.p).filter(x=>x.d<v.d&&x.bp).pop();
     if(above(v.bp,CFG.bp.now))add("bp","Reading "+v.bp.s+"/"+v.bp.di+", at or above "+CFG.bp.now.join("/"),true);
     else if(above(v.bp,CFG.bp.report)&&prev&&above(prev.bp,CFG.bp.report))add("bp","Two visits in a row at or above "+CFG.bp.report.join("/")+": "+prev.bp.s+"/"+prev.bp.di+" on "+fmtD(prev.d)+", then "+v.bp.s+"/"+v.bp.di);}
-  if(v.ev.fall==="y")add("fall","");if(v.ev.meds==="y")add("meds","");
+  if(v.ev.fall==="y")add("fall",visitsOf(v.p).some(x=>x.d<v.d)?"":"Asked at the first visit: a fall in the past month");if(v.ev.meds==="y")add("meds","");
   if(C.mood){const sc=(+C.mood[0])+(+C.mood[1]);if(sc>=3)add("mood","PHQ-2 score "+sc+" of 6",true);}
   if(C.food&&(C.food[0]!=="n"||C.food[1]!=="n"))add("food","");
   if(C.home){const n=no("home",all("home"));if(n.length)add("home",n.join(" | "));}
@@ -182,8 +182,11 @@ function dmItems(F,p,miss){const a=F.a.dm,C=CHK.dm;let h="";
 function dmNote(F){const a=F.a.dm,p=IX.p[F.pid];if(a[0]==="y")return'<div class="note">The test is not needed for a person who has been told they have diabetes. Nothing is flagged.</div>';
   if(a[0]!=="n"||chkMissing("dm",a).length)return"";const r=dmScore(p.age,p.sex,a),hi=r.score>=CFG.dmLine;
   return'<div class="note'+(hi?" warn":"")+'"><b>Score '+r.score+" of 10.</b> "+r.parts.filter(x=>x[1]).map(x=>x[0]+": "+x[1]).join("; ")+". "+(hi?"This is "+CFG.dmLine+" or more. Tell the person that the clinic can offer a blood test for diabetes, and encourage them to have it. The app flags the score for the clinic.":"Below "+CFG.dmLine+". Nothing is flagged.")+"</div>";}
-function volBpNote(F){const s=+F.s,d=+F.di,B=CFG.bp;if(F.bpTaken!=="y"||!s||!d)return"";const e=epOn(F.pid,TODAY),who=e?"call "+IX.w[e.chw].name+", the CHW visiting this person, now":"call the coordinator now";
+function volBpNote(F){const s=+F.s,d=+F.di,B=CFG.bp;if(F.bpTaken!=="y"||!s||!d)return"";if(!okBp(s,d))return'<div class="note warn">'+BPRANGE+"</div>";const e=epOn(F.pid,TODAY),who=e?"call "+IX.w[e.chw].name+", the CHW visiting this person, now":"call the coordinator now";
   return above({s,di:d},B.now)?'<div class="note bad"><b>'+s+"/"+d+": "+(F.paper?"this reading is flagged as urgent for the "+(e?"CHW":"coordinator"):who)+".</b> If the person has chest pain, weakness on one side, trouble speaking or a severe headache, call 911. Draft line, for clinical review.</div>":above({s,di:d},B.report)?'<div class="note warn">'+s+"/"+d+" is above the line on the card. Write it on the wall log. The app keeps count and flags it for the "+(e?"CHW":"coordinator")+" if the reading is above the line at two visits in a row.</div>":'<div class="note">'+s+"/"+d+" is below the line on the card. Write it on the wall log.</div>";}
+/* An urgent finding must not wait for the rest of the form (agreed 30 December 2026). With a reading at the "call now" line, or a safety concern,
+   the other questions and the checks due are set aside, the visit saves at once, and what was not done stays on the list for the next visit. */
+function visitUrgent(F){const s=+F.s,d=+F.di;return F.bpTaken==="y"&&okBp(s,d)&&above({s,di:d},CFG.bp.now)?"bp":F.ev.safety==="y"?"safety":null;}
 function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).length,B=CFG.bp;
   let h='<button class="link" data-act="cancel">‹ Cancel</button><h1>'+(F.paper?"Paper form: ":"Visit: ")+esc(p.name)+"</h1>";
   if(F.paper)h+="<p class='muted'>Enter the answers exactly as the volunteer, "+esc(IX.w[p.vol].name)+", marked them on the form. The app decides what is flagged.</p><div class='card'>"+q("Date of the visit on the form",'<input type="date" data-n="d" max="'+TODAY+'" value="'+esc(F.d)+'">',T&&(!F.d||F.d>TODAY))+"</div>";
@@ -191,11 +194,12 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
   if(T)h+='<div class="note bad">Some answers are missing. They are marked in red.</div>';
   const EL=F.paper?null:(p.lang||"en");if(EL&&EL!==userLang())h+='<div class="note">'+esc(p.name)+" prefers "+LANGN[EL]+". Questions to read aloud are shown in "+LANGN[EL]+", with your language underneath.</div>";
   if(F.extra){F.on[F.extra]="y";F.extra="";}
-  const s=+F.s,d=+F.di,bpn=volBpNote(F);
-  h+='<div class="card"><h3>Every visit</h3>'+q("Did you take the blood pressure?",seg("bpTaken",YN,F.bpTaken)+(F.bpTaken==="y"?'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="vbpn">'+bpn+"</div>":""),T&&(!F.bpTaken||(F.bpTaken==="y"&&!(s&&d))),"Seated, after five minutes of rest. Enter the reading exactly as the cuff shows it.")
-    +(SAYL.l=EL,"")+q("Has the person fallen since your last visit?",seg("ev.fall",YN,F.ev.fall),T&&!F.ev.fall)
-    +q("Has the person run out of any medicine, or not refilled one?",seg("ev.meds",YN,F.ev.meds),T&&!F.ev.meds)+(SAYL.l=null,"")
-    +q("Did anything today raise a safety concern?",seg("ev.safety",YN,F.ev.safety)+(F.ev.safety==="y"?'<div class="note bad"><b>Stay with the person and call the coordinator today.</b> If there is immediate danger, call 911. For thoughts of suicide, the 988 Suicide and Crisis Lifeline answers calls and texts at 988. Draft protocol, for clinical review.</div><textarea data-n="safeNote" placeholder="What you saw or heard, and what you did">'+esc(F.safeNote)+"</textarea>":""),T&&(!F.ev.safety||(F.ev.safety==="y"&&!F.safeNote.trim())),"Talk of self-harm, harm from another person, or immediate danger in the home.")+"</div>";
+  const s=+F.s,d=+F.di,bpn=volBpNote(F),U=visitUrgent(F);
+  h+='<div class="card"><h3>Every visit</h3>'+q("Did you take the blood pressure?",seg("bpTaken",YN,F.bpTaken)+(F.bpTaken==="y"?'<div class="row">'+num("s",F.s,"upper",96,1)+"<span>over</span>"+num("di",F.di,"lower",96,1)+'</div><div id="vbpn">'+bpn+"</div>":""),T&&(!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))),"Seated, after five minutes of rest. Enter the reading exactly as the cuff shows it.")
+    +(SAYL.l=EL,"")+q(first?"Has the person fallen in the past month?":"Has the person fallen since your last visit?",seg("ev.fall",YN,F.ev.fall),T&&!U&&!F.ev.fall)
+    +q("Has the person run out of any medicine, or not refilled one?",seg("ev.meds",YN,F.ev.meds),T&&!U&&!F.ev.meds)+(SAYL.l=null,"")
+    +q("Did anything today raise a safety concern?",seg("ev.safety",YN,F.ev.safety)+(F.ev.safety==="y"?'<div class="note bad"><b>Stay with the person and call the coordinator today.</b> If there is immediate danger, call 911. For thoughts of suicide, the 988 Suicide and Crisis Lifeline answers calls and texts at 988. Draft protocol, for clinical review.</div><textarea data-n="safeNote" placeholder="What you saw or heard, and what you did">'+esc(F.safeNote)+"</textarea>":""),T&&((!U&&!F.ev.safety)||(F.ev.safety==="y"&&!F.safeNote.trim())),"Talk of self-harm, harm from another person, or immediate danger in the home.")+"</div>";
+  h+='<div id="vurg" class="note bad"'+(U?"":" hidden")+"><b>Save the visit now and make the call.</b> The other questions and the checks due today can wait. Anything not answered stays on the list for the next visit.</div>"+'<div id="vrest"'+(U?" hidden":"")+">";
   const other=CHKS.filter(c=>!F.due.includes(c)&&F.on[c]!=="y");
   for(const c of F.due.concat(CHKS.filter(c=>!F.due.includes(c)&&F.on[c]==="y"))){const C=CHK[c],a=F.a[c],on=F.on[c],isDue=F.due.includes(c),miss=T&&on==="y"?chkMissing(c,a):[];
     h+='<div class="card"><p class="step">'+(isDue?"Due at this visit":"Added today")+"</p><h2>"+C.n+"</h2><p class='small muted'>"+C.when+". Source: "+C.src+". "+C.items.length+" items.</p>"+q("Do this check today?",seg("on."+c,[["y","Yes"],["n","Not today"]],on),T&&!on,on==="n"?"It stays on the list for the next visit.":"");
@@ -205,14 +209,16 @@ function vVisit(){const F=UI.F,p=IX.p[F.pid],T=F.tried,first=!visitsOf(p.id).len
       C.items.forEach((x,i)=>{if(!asked(c,a,i))return;h+=q((i+1)+". "+x,seg("a."+c+"."+i,itemOpts(c,i),a[i])+(c==="heat"&&i===1?'<div class="row"><span class="small muted">Thermometer reading, if taken:</span>'+num("temp",F.temp,"°F",84)+"</div>":"")+(c==="hear"&&i===2&&a[2]==="n"?txt("hearWhy",F.hearWhy,"The reason, in the person's words"):""),miss.includes(i));});}
     SAYL.l=null;h+="</div>";}
   if(other.length)h+='<div class="card">'+q("Add a check that is not due",'<select data-sel="extra"><option value="">None</option>'+other.map(c=>'<option value="'+c+'">'+CHK[c].n+"</option>").join("")+"</select>",false,"For example, a home safety check after a fall.")+"</div>";
+  h+="</div>";
   h+='<div class="card">'+q("Items left in the home today",multi("items",VITEMS.map(i=>[i,i]),F.items),false,"Leave blank if none.")+q("Note (optional)",'<textarea data-n="note" placeholder="Anything the coordinator should know">'+esc(F.note)+"</textarea>")+'</div><div class="row"><button class="pri" data-act="savevisit">Save the visit</button><button data-act="cancel">Cancel</button></div>';
   return h;}
-function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di;let bad=(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!(s&&d))||!F.ev.fall||!F.ev.meds||!F.ev.safety||(F.ev.safety==="y"&&!F.safeNote.trim());
-  for(const c of CHKS){if(F.due.includes(c)&&!F.on[c])bad=true;if(F.on[c]==="y"&&chkMissing(c,F.a[c]).length)bad=true;}
+function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di,U=visitUrgent(F);let bad=(F.paper&&(!F.d||F.d>TODAY))||!F.bpTaken||(F.bpTaken==="y"&&!okBp(s,d))||(!U&&(!F.ev.fall||!F.ev.meds||!F.ev.safety))||(F.ev.safety==="y"&&!F.safeNote.trim());
+  if(!U)for(const c of CHKS){if(F.due.includes(c)&&!F.on[c])bad=true;if(F.on[c]==="y"&&chkMissing(c,F.a[c]).length)bad=true;}
   if(bad){F.tried=true;return render();}
   const v={id:uid("v"),p:p.id,vol:F.paper?p.vol:UI.who,d:F.paper?F.d:TODAY,paper:F.paper,by:F.paper?UI.who:null,bp:F.bpTaken==="y"?{s,di:d}:null,ev:{...F.ev},safeNote:F.safeNote.trim(),hearWhy:F.hearWhy.trim(),temp:F.temp,checks:{},items:F.items.slice(),note:F.note.trim()};
-  for(const c of CHKS)if(F.on[c]==="y"){v.checks[c]={};CHK[c].items.forEach((x,i)=>{if(asked(c,F.a[c],i))v.checks[c][i]=F.a[c][i];});}
+  for(const c of CHKS)if(F.on[c]==="y"&&!(U&&chkMissing(c,F.a[c]).length)){v.checks[c]={};CHK[c].items.forEach((x,i)=>{if(asked(c,F.a[c],i))v.checks[c][i]=F.a[c][i];});}
   if(v.checks.dm){const a=v.checks.dm;a.sex=p.sex;if(F.a.dm.nk==="y"){a.nk="y";delete a[6];}if(a[0]==="n")a.score=dmScore(p.age,p.sex,a).score;}
+  if(U){v.urgent=U;v.aside=F.due.filter(c=>!v.checks[c]);}
   addVisit(v);S.v.sort((a,b)=>cmp(a.d,b.d));IX.vp[p.id].sort((a,b)=>cmp(a.d,b.d));for(const it of v.items)S.item.push({id:uid("i"),p:p.id,d:v.d,item:it,by:v.vol});
   const r=raiseFlags(v),names=a=>a.map(f=>VMSG[f.type]).join("; "),L=[(F.paper?"Paper form entered for ":"Visit saved for ")+p.name+(F.paper?" (visit of "+fmtD(v.d)+" by "+IX.w[v.vol].name+").":".")];
   const urg=r.made.filter(f=>f.urg&&f.to!=="chw"),uh=r.made.filter(f=>f.urg&&f.to==="chw"),hw=r.made.filter(f=>!f.urg&&f.to==="chw"),hwN=f=>IX.w[f.chw].name;
@@ -225,6 +231,7 @@ function saveVisit(){const F=UI.F,p=IX.p[F.pid],s=+F.s,d=+F.di;let bad=(F.paper&
   if(cl.length)L.push("Flagged for the clinic: "+names(cl)+".");
   if(r.held.length)L.push("Already flagged, so not flagged again: "+r.held.join("; ")+".");
   if(!r.made.length&&!r.held.length)L.push("Nothing from this visit needed to be flagged.");
+  if(v.aside&&v.aside.length)L.push("Because of the urgent finding, the checks due today were set aside. They stay on the list for the next visit.");
   if(!F.paper)L.push("You do not need to do anything else"+(urg.length||uh.length?" after the call.":"."));
   UI.note=[L.join("\n"),urg.length?"bad":""];
   UI.F=null;UI.mode="elder";render();}
@@ -316,7 +323,7 @@ function vForm(){const k=UI.form,B=CFG.bp,isV=k==="visit",C=isV?null:CHK[k],FL=U
   h+='<div class="shead"><b class="notr">SILVER Register: New Mexico</b>'+S2(isV?"Every visit":C.n)+'</div><div class="slines">'+["Elder","Date","Volunteer","Community"].map(x=>"<span>"+S2(x)+"</span>").join("")+"</div>";
   const urgBox=t=>'<div class="surg">'+t+"</div>",P=t=>"<p class='small'>"+S2(t)+"</p>";
   if(isV){h+='<ol class="sq"><li>'+S2("Blood pressure, seated, after five minutes of rest:")+' <span class="blank"></span> / <span class="blank"></span> '+bx("Not taken")+"</li>"
-      +"<li>"+S2("Has the person fallen since your last visit?")+" "+bx("Yes")+bx("No")+"</li><li>"+S2("Has the person run out of any medicine, or not refilled one?")+" "+bx("Yes")+bx("No")+"</li>"
+      +"<li>"+S2("Has the person fallen since your last visit?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("At a first visit, ask: Has the person fallen in the past month?")+"</div></li><li>"+S2("Has the person run out of any medicine, or not refilled one?")+" "+bx("Yes")+bx("No")+"</li>"
       +"<li>"+S2("Did anything today raise a safety concern?")+" "+bx("Yes")+bx("No")+'<div class="small">'+S2("Talk of self-harm, harm from another person, or immediate danger in the home. What you saw or heard:")+'</div><div class="sbox"></div></li>'
       +"<li>"+S2("Items left in the home today:")+" "+VITEMS.map(bx).join("")+"</li></ol>";
     h+=urgBox(S2("Call the same day. Call the coordinator, or the CHW if one is visiting the person, before you leave or as soon as you can, if: the reading is "+B.now[0]+" or more on top or "+B.now[1]+" or more underneath; there is a safety concern (immediate danger: 911; thoughts of suicide: 988); or any answer marked ⚠ on another form calls for it."))

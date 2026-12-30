@@ -12,6 +12,8 @@ const addD=(s,n)=>{const d=new Date(Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.sl
 const diff=(a,b)=>dn(a)-dn(b);
 const pct=(n,d)=>d?Math.round(100*n/d):null;
 const cmp=(a,b)=>a<b?-1:a>b?1:0;   // returns 0 for ties, so every browser sorts the same way
+/* A reading outside these limits is a typing slip, not a blood pressure. */
+const okBp=(s,d)=>+s>=60&&+s<=300&&+d>=30&&+d<=200,BPRANGE="Check the reading. The upper number must be between 60 and 300, and the lower between 30 and 200.";
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -24,7 +26,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.6";
+const BUILD="NM 0.7";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
