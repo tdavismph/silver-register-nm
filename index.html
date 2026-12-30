@@ -191,7 +191,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.8";
+const BUILD="NM 0.8.1";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -909,6 +909,11 @@ function formFirst(){return"<h3>"+S2("First visit only: ask this before anything
 function formPulse(){const P=pulseNow();if(!P)return"";const FL=UI.flang||userLang(),t2=o=>FL==="both"?esc(o.en)+(o.es&&o.es!==o.en?' <span class="saytr">'+esc(o.es)+"</span>":""):esc(o[FL]||o.en);
   return"<p><b>"+S2("A question from the program, asked until "+fmtD(P.to)+":")+'</b> <span class="notr">'+t2(P.q)+"</span></p><p>"+P.opts.map(o=>'<span class="bxo notr"><span class="bx"></span><span>'+t2(o)+"</span></span>").join("")+bx("No answer")+"</p>";}
 
+/* The clinic and the CHW are told when a person has stopped volunteer visits (build NM 0.8.1), so that nobody routes that person to a volunteer without asking again. */
+const stopWhy=p=>"<span>Reasons:</span> "+p.stop.why.map(x=>"<span>"+esc(x)+"</span>").join("; ")+".";
+const stopNote=p=>'<div class="note warn"><b>Volunteer visits stopped on '+fmtD(p.stop.d)+".</b> <span>The person asked for no more visits from a volunteer.</span> "+stopWhy(p)+" <span>Ask the person again before choosing a volunteer route.</span></div>";
+const stopNew=()=>S.p.filter(p=>p.stop&&!p.stop.ack&&lastCk(p.id)).sort((a,b)=>cmp(b.stop.d,a.stop.d));
+function stopCards(){return stopNew().map(p=>{const c=lastCk(p.id);return'<div class="card task p3"><h3>Volunteer visits stopped at the person\'s request</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p>"+stopWhy(p)+"</p><p class='small muted'><span>Recorded by "+esc(IX.w[p.stop.by].name)+" on "+fmtD(p.stop.d)+".</span> <span>Destination on the last checklist:</span> <span>"+esc(ROUTE[c.route][0])+'</span>.</p><div class="row"><button data-act="stopack" data-id="'+p.id+'">I have seen this</button></div></div>';}).join("");}
 XV.pulse=vPulse;XM.stop=vStop;
 Object.assign(XACT,{
   stopv:d=>{UI.pid=d.id;UI.F={t:"stop",pid:d.id,why:[],note:"",tried:false};UI.mode="stop";render();},
@@ -916,6 +921,7 @@ Object.assign(XACT,{
     p.stop={d:TODAY,why:F.why.slice(),by:UI.who,note:F.note.trim()};UI.note=["Visits stopped for "+p.name+". No visit is due. Visits can be resumed from this page."];UI.F=null;UI.mode="elder";render();},
   resume:d=>{const p=IX.p[d.id];(p.stopLog=p.stopLog||[]).push({...p.stop,res:TODAY,resBy:UI.who});if(p.con&&p.con.a==="n")delete p.con;delete p.stop;UI.note=["Visits resumed for "+p.name+". The person is back on the list of visits due."];UI.keep=true;render();},
   msgset:d=>{const p=IX.p[d.id];p.msg={a:d.v,d:TODAY};UI.note=["Saved: "+p.name+(d.v==="y"?" agrees to phone messages.":" does not agree to phone messages.")];UI.keep=true;render();},
+  stopack:d=>{const p=IX.p[d.id];if(p.stop)p.stop.ack={by:UI.who,d:TODAY};UI.keep=true;render();},
   pulseend:()=>{const P=pulseNow();if(P){P.to=addD(TODAY,-1);UI.note=["The question is no longer asked. Its answers are kept below."];}UI.keep=true;render();},
   pulsesave:()=>{const F=UI.F,o=F.o.filter(x=>x.en.trim());if(!F.en.trim()||F.o.slice(0,3).some(x=>!x.en.trim())||!(+F.days>=1&&+F.days<=120)){F.tried=true;UI.keep=true;return render();}
     const P=pulseNow();if(P)P.to=addD(TODAY,-1);S.pulse.push({id:"q"+(S.pulse.length+1),q:{en:F.en.trim(),es:F.es.trim()},opts:o.map(x=>({en:x.en.trim(),es:x.es.trim()})),from:TODAY,to:addD(TODAY,Math.round(+F.days)-1),by:UI.who});
@@ -3293,7 +3299,15 @@ const ES={
 "The app keeps count and flags it for the coordinator if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al coordinador si la lectura está por encima de la línea en dos visitas seguidas",
 "The app keeps count and flags it for the CHW if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al/a la promotor(a) de salud si la lectura está por encima de la línea en dos visitas seguidas",
 "New on your list": "Nueva en su lista",
-"The first visit has not been made": "Aún no se ha hecho la primera visita"
+"The first visit has not been made": "Aún no se ha hecho la primera visita",
+"Volunteer visits stopped on {0}.": "Visitas de voluntarios suspendidas el {0}.",
+"The person asked for no more visits from a volunteer.": "La persona pidió que ya no la visite un voluntario.",
+"Ask the person again before choosing a volunteer route.": "Vuelva a preguntarle a la persona antes de elegir un destino con voluntario.",
+"Volunteer visits stopped at the person's request": "Visitas de voluntarios suspendidas a petición de la persona",
+"Destination on the last checklist:": "Destino en la última lista:",
+"I have seen this": "Ya lo vi",
+"Volunteer visits stopped": "Visitas de voluntarios suspendidas",
+"new, at the person's request": "nuevas, a petición de la persona"
 };
 /* ---------- screen state ---------- */
 const UI={who:"pa1",tab:null,mode:null,pid:null,F:null,back:null,q:"",pf:"ref",all:false,ym:TODAY.slice(0,7),note:null,keep:false};
@@ -3365,8 +3379,9 @@ function costCover(ym,chw){const n=chw?1:S.w.filter(w=>w.role==="chw").length,R=
 function vTodo(){
   const safe=S.a.filter(a=>a.safety==="y"&&!a.safeAck),rev=S.b.filter(b=>b.status==="review"),fl=S.flag.filter(f=>f.to==="clinic"&&f.status==="open"&&f.type!=="vax").sort((a,b)=>(b.urg-a.urg)||cmp((a.d,b.d)));
   let h="<h1>To do</h1><p class='muted'>"+esc(CFG.practice)+". "+fmtD(TODAY)+".</p>"+noteHtml();
-  h+='<div class="grid">'+stat("Safety concerns",safe.length)+stat("Barriers to review",rev.length)+stat("Flags from volunteers",fl.length)+stat("CHW places open",placesOpen(),"aim: "+CFG.caseMax+" patients for each CHW")+S.w.filter(w=>w.role==="chw").map(w=>{const n=openOf(w.id).length;return stat(w.name,n+" of "+CFG.caseMax,"patients in an episode now");}).join("")+"</div>";
+  h+='<div class="grid">'+stat("Safety concerns",safe.length)+stat("Barriers to review",rev.length)+stat("Flags from volunteers",fl.length)+stat("Volunteer visits stopped",stopNew().length,"new, at the person's request")+stat("CHW places open",placesOpen(),"aim: "+CFG.caseMax+" patients for each CHW")+S.w.filter(w=>w.role==="chw").map(w=>{const n=openOf(w.id).length;return stat(w.name,n+" of "+CFG.caseMax,"patients in an episode now");}).join("")+"</div>";
   for(const a of safe){const p=IX.p[a.p];h+='<div class="card task p1"><h3>Safety concern reported the same day</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p>"+esc(a.safeNote)+"</p><p class='small muted'>Reported by "+esc(IX.w[a.chw].name)+" at a "+a.kind.toLowerCase()+" on "+fmtD(a.d)+'.</p><div class="row"><button class="pri" data-act="ack" data-id="'+a.id+'">I have seen this and acted</button></div></div>';}
+  h+=stopCards();
   for(const b of rev){const p=IX.p[b.p],m=sum(S.t.filter(r=>r.b===b.id).map(r=>r.min));
     h+='<div class="card task p2"><h3>Barrier found by the CHW: review needed</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p><b>"+esc(BAR[b.key].label)+"</b> ("+esc(BAR[b.key].code)+"), linked by the CHW to "+b.links.map(L=>"<span>"+L+" "+esc(COND[L][0])+"</span>").join(", ")+".</p><p class='small muted'>Found by "+esc(IX.w[b.by].name)+" on "+fmtD(b.d)+". "+m+" minutes already logged against it cannot be counted until it is in the plan.</p>"+'<div class="row"><button class="pri" data-act="review" data-id="'+b.id+'" data-v="approved">Add to the plan</button><button data-act="review" data-id="'+b.id+'" data-v="declined">Do not add</button></div></div>';}
   for(const f of fl.slice(0,UI.all?999:6)){const p=IX.p[f.p],c=lastCk(p.id),recent=c&&diff(TODAY,c.d)<=CFG.noRepeat;
@@ -3419,7 +3434,7 @@ function vCk(){const F=UI.F,T=F.tried?ckMissing(F):[],miss=k=>T.includes(k),ok=c
       +"<h2>5b. Observed barriers</h2><p class='small muted'>Documentable without asking.</p>"+OBS.map(o=>box("obs."+o[0],esc(o[1])+' <span class="small muted">('+esc(o[2])+")</span>",F.obs.includes(o[0]))+(F.obs.includes(o[0])?'<div class="'+(miss("links."+o[0])?"q miss":"")+'">'+(miss("links."+o[0])?'<label class="t">Link this barrier to a condition</label>':"")+linkRow(o[0])+"</div>":"")).join("")+"</div>";}
   const pp=IX.p[F.pid],own=pp&&pp.cg?[IX.w[CHWOF[pp.cg]]]:S.w.filter(w=>w.role==="chw"),caps=S.w.filter(w=>w.role==="chw").map(w=>w.name+" has "+openOf(w.id).length+" of "+CFG.caseMax),full=own.every(w=>openOf(w.id).length>=CFG.caseMax),off=stop||full?["chw","both"]:[];
   h+='<div class="card"><p class="step">Step 6. Route the referral (30 seconds)</p><p class="small muted">Billable does not mean that a CHW episode is the right destination. CHW capacity is '+CFG.caseLow+" to "+CFG.caseMax+" patients at a time. Today "+esc(caps.join(" and "))+", so <b>"+placesOpen()+" CHW place"+(placesOpen()===1?" is":"s are")+" open</b>. "+keys.length+" barrier"+(keys.length===1?"":"s")+" flagged on this form.</p>"
-    +'<div class="q'+(miss("route")?" miss":"")+'"><label class="t">Choose one destination</label><div class="seg multi neutral">'+Object.keys(ROUTE).map(k=>'<button data-set="route" data-v="'+k+'" class="'+(F.route===k?"on":"")+'"'+(off.includes(k)?" disabled":"")+"><b>"+esc(ROUTE[k][0])+"</b><br><span class='small'>"+esc(ROUTE[k][1])+"</span></button>").join("")+"</div></div>"
+    +(F.pid&&IX.p[F.pid]&&IX.p[F.pid].stop?stopNote(IX.p[F.pid]):"")+'<div class="q'+(miss("route")?" miss":"")+'"><label class="t">Choose one destination</label><div class="seg multi neutral">'+Object.keys(ROUTE).map(k=>'<button data-set="route" data-v="'+k+'" class="'+(F.route===k?"on":"")+'"'+(off.includes(k)?" disabled":"")+"><b>"+esc(ROUTE[k][0])+"</b><br><span class='small'>"+esc(ROUTE[k][1])+"</span></button>").join("")+"</div></div>"
     +(full&&!stop?'<div class="note warn">'+(own.length===1?esc(own[0].name)+", who serves "+esc(pp.comm)+", is":"Every CHW is")+' at capacity, so an episode cannot start today.</div>':"")+(miss("nobar")?'<div class="note bad">A CHW episode needs at least one flagged barrier. Without one, nothing is authorized.</div>':"")+"</div>";
   if(F.route==="chw"||F.route==="both")h+='<div class="card"><p class="step">Step 7. Sign-off (1 minute)</p><div class="'+(miss("sign")?"q miss":"")+'">'+(miss("sign")?'<label class="t">Every statement must be ticked</label>':"")+SIGN.map((s,i)=>box("sign."+i,esc(s),F.sign.includes(i))).join("")+"</div></div>";
   h+='<div class="row"><button class="pri" data-act="saveck">Sign and send the referral</button><button data-act="cancel">Cancel</button></div>';
@@ -3440,6 +3455,7 @@ function saveCk(){const F=UI.F,m=ckMissing(F);if(m.length){F.tried=true;return r
 /* ---------- one person ---------- */
 function vPerson(){const p=IX.p[UI.pid],w=me(),c=lastCk(p.id),e=lastEp(p.id),open=e&&!e.end,bs=barsOf(p.id),ym=TODAY.slice(0,7),mb=monthBill(ym).find(o=>o.p.id===p.id);
   let h='<button class="link" data-act="back">‹ Back</button>'+noteHtml()+"<h1>"+esc(p.name)+'</h1><div class="row">'+chip(p.age+" years")+(p.mrn?chip(p.mrn):"")+(c?COVCHIP(c):"")+(c?chip(...ROUTECHIP[c.route]):chip("No referral checklist yet","warn"))+"</div>";
+  if(p.stop)h+=stopNote(p);
   h+='<div class="card"><dl class="kv"><dt>Date of birth</dt><dd>'+fmtD(p.dob)+"</dd>"+(p.place?"<dt>Community</dt><dd>"+esc(p.place)+", "+esc(p.comm)+"</dd>":"")+(p.phone?"<dt>Phone</dt><dd>"+esc(p.phone)+"</dd>":"")+"<dt>Volunteer visitor</dt><dd>"+(p.vol?esc(IX.w[p.vol].name):"None yet")+"</dd>"
     +(c?"<dt>Referral checklist</dt><dd>"+fmtD(c.d)+", "+esc(c.vt)+", "+esc(IX.w[c.by].name)+"</dd><dt>Active conditions</dt><dd>"+c.cond.map(L=>(L==="O"?"":L+" ")+esc(condTxt(c,L))).join("; ")+"</dd>":"")
     +(c&&c.trig.length?"<dt>Clinical triggers</dt><dd>"+c.trig.map(i=>esc(TRIG[i][0])).join("; ")+"</dd>":"")+"</dl>"

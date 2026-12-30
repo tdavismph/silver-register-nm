@@ -1855,5 +1855,13 @@ const ES={
 "The app keeps count and flags it for the coordinator if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al coordinador si la lectura está por encima de la línea en dos visitas seguidas",
 "The app keeps count and flags it for the CHW if the reading is above the line at two visits in a row": "La aplicación lleva la cuenta y la señala al/a la promotor(a) de salud si la lectura está por encima de la línea en dos visitas seguidas",
 "New on your list": "Nueva en su lista",
-"The first visit has not been made": "Aún no se ha hecho la primera visita"
+"The first visit has not been made": "Aún no se ha hecho la primera visita",
+"Volunteer visits stopped on {0}.": "Visitas de voluntarios suspendidas el {0}.",
+"The person asked for no more visits from a volunteer.": "La persona pidió que ya no la visite un voluntario.",
+"Ask the person again before choosing a volunteer route.": "Vuelva a preguntarle a la persona antes de elegir un destino con voluntario.",
+"Volunteer visits stopped at the person's request": "Visitas de voluntarios suspendidas a petición de la persona",
+"Destination on the last checklist:": "Destino en la última lista:",
+"I have seen this": "Ya lo vi",
+"Volunteer visits stopped": "Visitas de voluntarios suspendidas",
+"new, at the person's request": "nuevas, a petición de la persona"
 };

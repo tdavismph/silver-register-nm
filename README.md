@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.8. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.8.1. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -81,6 +81,7 @@ Also carried over from the CMD Register, in `src/agree.js`.
 - **Stop visits and Resume visits.** On the elder's page, the volunteer or the coordinator can record that a person wants no more visits, with reasons, and reverse it later. A person whose visits are stopped is on no due list and is left out of the month's coverage figure. Nothing is deleted.
 - **Phone messages.** Each person is asked once whether the program may send occasional phone messages. The answer can be changed on the elder's page. This version sends no messages.
 - **Pulse survey.** The administrator writes one question with three or four answers, in English and Spanish, and sets how many days it runs. It is asked at every volunteer visit in that period and printed on the "Every visit" paper form. Results are on the administrator's Pulse survey screen and in the Volunteer tier report.
+- **The clinic and the CHW are told (build NM 0.8.1).** When a clinic patient stops volunteer visits, a card appears on the clinic's To do list until someone marks it seen. The patient's page carries a notice, and so does the routing step of the referral checklist, so that nobody routes the person to a volunteer without asking again.
 - None of these is asked at a visit with an urgent finding.
 - The Volunteer tier report has two new sections: 8, agreement to visits and to phone messages, and 9, the pulse survey. The coordinator sees the names of people whose visits are stopped; the administrator sees counts.
 - **Example data.** Three people were added, one new on the list of each volunteer who can be chosen at the top, so that a first visit can be seen. Nine people have stopped visits and ten stopped earlier and resumed. Two pulse questions have answers. These use their own random series, so the rest of the example is as before.

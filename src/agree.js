@@ -98,6 +98,11 @@ function formFirst(){return"<h3>"+S2("First visit only: ask this before anything
 function formPulse(){const P=pulseNow();if(!P)return"";const FL=UI.flang||userLang(),t2=o=>FL==="both"?esc(o.en)+(o.es&&o.es!==o.en?' <span class="saytr">'+esc(o.es)+"</span>":""):esc(o[FL]||o.en);
   return"<p><b>"+S2("A question from the program, asked until "+fmtD(P.to)+":")+'</b> <span class="notr">'+t2(P.q)+"</span></p><p>"+P.opts.map(o=>'<span class="bxo notr"><span class="bx"></span><span>'+t2(o)+"</span></span>").join("")+bx("No answer")+"</p>";}
 
+/* The clinic and the CHW are told when a person has stopped volunteer visits (build NM 0.8.1), so that nobody routes that person to a volunteer without asking again. */
+const stopWhy=p=>"<span>Reasons:</span> "+p.stop.why.map(x=>"<span>"+esc(x)+"</span>").join("; ")+".";
+const stopNote=p=>'<div class="note warn"><b>Volunteer visits stopped on '+fmtD(p.stop.d)+".</b> <span>The person asked for no more visits from a volunteer.</span> "+stopWhy(p)+" <span>Ask the person again before choosing a volunteer route.</span></div>";
+const stopNew=()=>S.p.filter(p=>p.stop&&!p.stop.ack&&lastCk(p.id)).sort((a,b)=>cmp(b.stop.d,a.stop.d));
+function stopCards(){return stopNew().map(p=>{const c=lastCk(p.id);return'<div class="card task p3"><h3>Volunteer visits stopped at the person\'s request</h3><h2>'+pLink(p)+' <span class="muted small">'+esc(p.mrn)+"</span></h2><p>"+stopWhy(p)+"</p><p class='small muted'><span>Recorded by "+esc(IX.w[p.stop.by].name)+" on "+fmtD(p.stop.d)+".</span> <span>Destination on the last checklist:</span> <span>"+esc(ROUTE[c.route][0])+'</span>.</p><div class="row"><button data-act="stopack" data-id="'+p.id+'">I have seen this</button></div></div>';}).join("");}
 XV.pulse=vPulse;XM.stop=vStop;
 Object.assign(XACT,{
   stopv:d=>{UI.pid=d.id;UI.F={t:"stop",pid:d.id,why:[],note:"",tried:false};UI.mode="stop";render();},
@@ -105,6 +110,7 @@ Object.assign(XACT,{
     p.stop={d:TODAY,why:F.why.slice(),by:UI.who,note:F.note.trim()};UI.note=["Visits stopped for "+p.name+". No visit is due. Visits can be resumed from this page."];UI.F=null;UI.mode="elder";render();},
   resume:d=>{const p=IX.p[d.id];(p.stopLog=p.stopLog||[]).push({...p.stop,res:TODAY,resBy:UI.who});if(p.con&&p.con.a==="n")delete p.con;delete p.stop;UI.note=["Visits resumed for "+p.name+". The person is back on the list of visits due."];UI.keep=true;render();},
   msgset:d=>{const p=IX.p[d.id];p.msg={a:d.v,d:TODAY};UI.note=["Saved: "+p.name+(d.v==="y"?" agrees to phone messages.":" does not agree to phone messages.")];UI.keep=true;render();},
+  stopack:d=>{const p=IX.p[d.id];if(p.stop)p.stop.ack={by:UI.who,d:TODAY};UI.keep=true;render();},
   pulseend:()=>{const P=pulseNow();if(P){P.to=addD(TODAY,-1);UI.note=["The question is no longer asked. Its answers are kept below."];}UI.keep=true;render();},
   pulsesave:()=>{const F=UI.F,o=F.o.filter(x=>x.en.trim());if(!F.en.trim()||F.o.slice(0,3).some(x=>!x.en.trim())||!(+F.days>=1&&+F.days<=120)){F.tried=true;UI.keep=true;return render();}
     const P=pulseNow();if(P)P.to=addD(TODAY,-1);S.pulse.push({id:"q"+(S.pulse.length+1),q:{en:F.en.trim(),es:F.es.trim()},opts:o.map(x=>({en:x.en.trim(),es:x.es.trim()})),from:TODAY,to:addD(TODAY,Math.round(+F.days)-1),by:UI.who});
