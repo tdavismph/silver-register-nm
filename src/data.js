@@ -24,7 +24,7 @@ const hrs=m=>(m/60).toFixed(1);
 const money0=n=>"$"+Math.round(n).toLocaleString("en-US");
 const monthEnd=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5,7);return ym+"-"+String(new Date(Date.UTC(y,m,0)).getUTCDate()).padStart(2,"0")};
 let SEQ=0;const uid=p=>p+(++SEQ);
-const BUILD="NM 0.5.1";
+const BUILD="NM 0.6";
 
 /* ---------- settings (all editable by the administrator) ---------- */
 const CFG={
@@ -50,17 +50,17 @@ const CFG={
   first:60,                          // minutes of countable time in a calendar month before G0019 can be billed
   add:30,                            // minutes for each unit of G0022
   medicare:80,                       // % of the allowed amount paid by Medicare
-  epDays:90,                         // length of a health worker episode
+  epDays:90,                         // length of a CHW episode
   visitDays:[4,15,29,46,66,84],      // day of the episode on which each of the six home visits is due
   callGap:10,                        // days without any contact before a call is due
-  caseMax:15,caseLow:12,             // patients at one time per full-time health worker (Connected Care benchmark)
-  paidHours:150,                     // paid hours per health worker per month, for the billable share
+  caseMax:15,caseLow:12,             // patients at one time per full-time CHW (Connected Care benchmark)
+  paidHours:150,                     // paid hours per CHW per month, for the billable share
   util:{plan:60,floor:55},
-  // What one full-time health worker costs the organization that employs the health workers, per year. Defaults are the SILVER Project Calculator's.
+  // What one full-time CHW costs the organization that employs the CHWs, per year. Defaults are the SILVER Project Calculator's.
   // The billing practitioner's time is not included: that cost sits with the clinic.
   cost:{salary:55000,miles:6000,superv:0,overhead:12},
   collect:80,                        // % of the allowed amount expected to be collected. 80 = Medicare's payment alone, with no coinsurance.           // % of paid hours that are billable: planning figure and floor (pitch deck)
-  // Draft lines for the health worker's blood pressure check. For clinical review before any real use.
+  // Draft lines for the CHW's blood pressure check. For clinical review before any real use.
   bp:{report:[140,90],now:[180,120]},
   noRepeat:30                        // days: no new routine flag for a person seen at the clinic this recently (used from build 0.2)
 };
@@ -77,7 +77,7 @@ const COND={
  G:["Five or more prescriptions","Z79.–","Or known non-adherence"],
  H:["Hospital or emergency department discharge","","Within the past 30 days"],
  O:["Other condition","",""]};
-// key, short name of the barrier, question, the answer that is flagged, what the health worker may do, code, condition block, "does not apply" allowed
+// key, short name of the barrier, question, the answer that is flagged, what the CHW may do, code, condition block, "does not apply" allowed
 const QS=[
  ["cost","Cost keeps the patient from taking medicines as prescribed","In the past 12 months, have you skipped a dose, split a pill, or put off a refill because of what it costs?","y","Pharmacy assistance, Extra Help and Medicare Savings Program applications, generic review","Z91.120"],
  ["ride","No reliable way to get to appointments","Do you have a reliable way to get to your appointments here?","n","Senior center, county or tribal transit; Medicaid medical transportation; the host's volunteer driver program, where one exists; appointment clustering","Z59.82"],
@@ -135,19 +135,19 @@ for(const a of QS)BAR[a[0]]={k:a[0],label:a[1],q:a[2],flag:a[3],may:a[4],code:a[
 for(const a of OBS)BAR[a[0]]={k:a[0],label:a[1],code:a[2],may:"",obs:true,cond:null};
 const CORE=QS.filter(a=>!a[6]).map(a=>BAR[a[0]]);
 const BLOCK={};for(const a of QS)if(a[6])(BLOCK[a[6]]=BLOCK[a[6]]||[]).push(BAR[a[0]]);
-const ROUTE={chw:["Health worker episode (Tier 2)","About 90 days. For a patient who is medically frail, or has had a hospitalization, emergency visit or fall in the past 90 days, or whose barriers obstruct treatment now."],
+const ROUTE={chw:["CHW episode (Tier 2)","About 90 days. For a patient who is medically frail, or has had a hospitalization, emergency visit or fall in the past 90 days, or whose barriers obstruct treatment now."],
  vol:["Volunteer visitor and resource referral (Tier 1)","The flags are real but the patient is stable. A trained volunteer visits monthly and the office sends the applications. Not billable. Most flagged patients belong here."],
- both:["Both","A health worker episode now, with the volunteer visitor continuing after the handoff."],
+ both:["Both","A CHW episode now, with the volunteer visitor continuing after the handoff."],
  clinic:["Clinic action only","Pharmacist review, medication reconciliation or a scheduled follow-up resolves this without a home visit."]};
 const PATHS={dual:"Dual-eligible or QMB",slide:"Sliding-fee discount",pays:"Patient pays about $18 to $30 a month"};
 const SIGN=["Every flagged answer and ticked barrier is in my assessment and plan with its code, linked to a condition from Step 2.",
  "I have explained the service to the patient and obtained consent.",
  "The patient has been told a 20% coinsurance applies (or is covered or discounted in their case), and that only one practitioner per month may bill for it.",
  "Consent is documented in the chart.",
- "Referral sent to the health worker team with this form attached."];
+ "Referral sent to the CHW team with this form attached."];
 const VT=["E/M","Annual Wellness Visit","TCM"];
 
-/* ---------- health worker work ---------- */
+/* ---------- CHW work ---------- */
 const KINDS=["Home visit","Phone call with the patient","Call or paperwork for the patient"];
 const NONPT=["Supervision","Training","Travel not tied to one patient","Other work"];
 const ITEMS=["Blood pressure cuff","Wall log for readings","Pill organizer","Scales","Night lights or non-slip strips","Fan","Food box","Large-print medicine labels","Hearing aids (over the counter)"];
@@ -171,7 +171,7 @@ const epDay=e=>diff(TODAY,e.start);
 const openOf=chw=>S.ep.filter(e=>e.chw===chw&&!e.end);
 const barsOf=pid=>S.b.filter(b=>b.p===pid);
 const liveBars=pid=>barsOf(pid).filter(b=>!b.res&&b.status!=="declined");
-/* Who pays for health worker time: Medicare (CHI codes) when the patient has Part B, otherwise full-benefit New Mexico Medicaid (CPT 98960). */
+/* Who pays for CHW time: Medicare (CHI codes) when the patient has Part B, otherwise full-benefit New Mexico Medicaid (CPT 98960). */
 const payer=c=>!c||c.notElse!=="y"?null:c.partB==="y"?(c.path&&c.path!=="none"?"mcare":null):c.partB==="n"&&c.mcaid==="y"?"mcaid":null;
 const covOK=c=>!!payer(c);
 const PAYER={mcare:"Medicare",mcaid:"Medicaid"};
@@ -211,7 +211,7 @@ function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.im
 const PLACES=CFG.comm.flatMap((m,i)=>m.places.map(x=>({n:x.n,c:m.n,cg:i+1})));
 const COMM=cg=>CFG.comm[cg-1];
 const HOSTT={senior:"Senior center",parish:"Parish or congregation",chapter:"Chapter house",center:"Community center"};
-const CHWOF={1:"chw1",2:"chw2",3:"chw3"};   // the health worker who serves each community
+const CHWOF={1:"chw1",2:"chw2",3:"chw3"};   // the CHW who serves each community
 const MR=rng(4441);
 function build(){
   const R=rng(20261121),N=(m,sd)=>{let u=0;for(let i=0;i<6;i++)u+=R();return m+sd*(u-3)*1.414},pick=a=>a[Math.floor(R()*a.length)],shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;},ch=p=>R()<p,ri=(a,b)=>a+Math.floor(R()*(b-a+1));
@@ -246,7 +246,7 @@ function build(){
     const trig=TRIG.map((t,i)=>i).filter(i=>ch(.13));
     const ok=covOK(cov),frail=cond.includes("H")||(cond.includes("D")&&ch(.5))||keys.length>=5;
     let route=!ok?"vol":frail&&keys.length?(ch(.3)?"both":"chw"):!keys.length?(ch(.6)?"clinic":"vol"):(u=>u<.56?"vol":u<.68?"clinic":"chw")(R());
-    let chw=null;if(route==="chw"||route==="both"){chw=CHWOF[p.cg];if(openAt(chw,d)>=CFG.caseMax-(chw==="chw3"?1:0)){route="vol";chw=null;}}   // each community has its own health worker; one place is left open in the example
+    let chw=null;if(route==="chw"||route==="both"){chw=CHWOF[p.cg];if(openAt(chw,d)>=CFG.caseMax-(chw==="chw3"?1:0)){route="vol";chw=null;}}   // each community has its own CHW; one place is left open in the example
     const ck={id:uid("k"),p:p.id,d,by:"pa1",vt:cond.includes("H")&&ch(.5)?"TCM":pick(["E/M","Annual Wellness Visit"]),cov,cond,core,blk,links,obs,trig,route,signed:!!chw};S.ck.push(ck);IX.ck[ck.id]=ck;
     const bs=keys.map(k=>{const b={id:uid("b"),p:p.id,ck:ck.id,key:k,links:links[k],src:"checklist",status:"plan",d,res:null};S.b.push(b);IX.b[b.id]=b;return b;});
     if(chw)episode(p,ck,chw,bs,cond);}

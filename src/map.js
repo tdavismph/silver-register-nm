@@ -27,7 +27,7 @@ function mapItems(){const w=me(),ym=TODAY.slice(0,7),seen=p=>visitsOf(p.id).some
   if(w.role==="vol")for(const o of Object.values(by))o.k=o.ps.every(seen)?"a":"b";
   return Object.values(by);}
 function mapLegend(){const r=me().role,d=(k,t)=>'<span class="mlg"><i class="md '+k+'"></i>'+t+"</span>";
-  return'<div class="mleg">'+(r==="enum"||UI.map.cg==="cen"?d("b","To do")+d("d","Call back")+d("a","Finished"):r==="vol"?d("a","Visited this month")+d("b","Not yet visited this month"):r==="chw"?d("c","My patients with an open episode"):d("a","Volunteer visits only")+d("c","Health worker episode open"))+"</div>";}
+  return'<div class="mleg">'+(r==="enum"||UI.map.cg==="cen"?d("b","To do")+d("d","Call back")+d("a","Finished"):r==="vol"?d("a","Visited this month")+d("b","Not yet visited this month"):r==="chw"?d("c","My patients with an open episode"):d("a","Volunteer visits only")+d("c","CHW episode open"))+"</div>";}
 function mapFit(items){if(!items.length)return{x:0,y:0,w:MW};let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const o of items){const x=mx(o.h.lon),y=my(o.h.lat);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y);}
   const w=clamp(Math.max(c-a,(d-b)*MW/MH)*1.35,60,MW);return{x:(a+c)/2-w/2,y:(b+d)/2-w*MH/MW/2,w};}
 function vMap(){const w=me();if(!UI.map||UI.map.who!==w.id)UI.map={who:w.id,cg:"all",sel:null,vb:null,msg:null};const M=UI.map,items=mapItems();if(!M.vb)M.vb=w.role==="vol"||w.role==="chw"||w.role==="enum"?mapFit(items):{x:0,y:0,w:MW};
@@ -43,7 +43,7 @@ function vMap(){const w=me();if(!UI.map||UI.map.who!==w.id)UI.map={who:w.id,cg:"
     +'<p class="small muted">'+items.length+" "+(items.length===1?"house":"houses")+" shown. Touch a dot to see who lives there. Drag to move the map; pinch or use + and − to zoom.</p></div>";
   const o=items.find(o=>o.h.id===M.sel);
   if(o&&o.c)h+='<div class="card"><p><b>'+o.c.no+"</b> · "+esc(o.c.addr)+" "+chip(...CST[o.c.st])+"</p>"+(o.c.where?"<p class=\"notr\">"+esc(o.c.where)+"</p>":"")+'<p class="small muted">'+(o.c.gps?"Location confirmed at the door, accurate to about "+Math.round(o.c.gps.acc)+" meters":"Location from the address list, not yet confirmed at the door")+'</p><div class="row">'+(w.role==="enum"&&["todo","cb"].includes(o.c.st)?'<button class="pri" data-act="door" data-id="'+o.c.id+'">Open</button>':"")+"</div></div>";
-  else if(o)h+='<div class="card mapsel"><p><b>'+o.ps.map(pLink).join(" and ")+"</b></p><p class=\"notr\">"+esc(o.h.where)+'</p><p class="small muted">'+esc(o.h.place)+", "+esc(o.h.comm)+(w.role==="vol"?" · "+(o.k==="a"?"visited this month":"not yet visited this month"):w.role==="chw"?"":" · "+(o.k==="c"?"Health worker episode open":"volunteer visits only"))+"</p></div>";
+  else if(o)h+='<div class="card mapsel"><p><b>'+o.ps.map(pLink).join(" and ")+"</b></p><p class=\"notr\">"+esc(o.h.where)+'</p><p class="small muted">'+esc(o.h.place)+", "+esc(o.h.comm)+(w.role==="vol"?" · "+(o.k==="a"?"visited this month":"not yet visited this month"):w.role==="chw"?"":" · "+(o.k==="c"?"CHW episode open":"volunteer visits only"))+"</p></div>";
   h+='<div class="note">The three communities, the census area and every house position are fictitious. Each community is placed in a broad region of the state and marks no real town, county or tribal land; positions can be moved in a later build. State outline: US Census Bureau. Interstate highways: Natural Earth.</div>';
   return h;}
 function mapScale(){const s=$("#map");if(!s)return;const k=UI.map.vb.w/Math.max(s.clientWidth,1);

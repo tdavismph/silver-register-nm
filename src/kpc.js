@@ -4,7 +4,7 @@
    Yes is the safe answer, as in the register, except for four items: a fall in the past 12 months (Yes is the event, as in the every-visit question),
    the published hearing question, and two neutral filter questions (daily prescribed medicine; ever told of high blood pressure).
    The statements in section F are answered True, False or Don't know; about half are false, so that agreeing with everything does not score well.
-   Volunteers, health workers and the clinic never see survey records. The example uses its own random series (6113). */
+   Volunteers, CHWs and the clinic never see survey records. The example uses its own random series (6113). */
 const KYN=[["y","Yes"],["n","No"]],KYNS=[["y","Yes"],["n","No"],["ns","Not sure"]],KAL=[["y","Yes, it sounded"],["n","No alarm, or it did not sound"],["x","Could not check"]],KTF=[["t","True"],["f","False"],["dk","Don't know"]],KDEC=["r","Declined to answer"];
 const KSEC=[["A","Heating, cooling and alarms"],["B","Home safety and falls"],["C","Vaccines"],["D","Eyes and ears"],["E","Help and services"],["F","What people say"],["G","Food"],["H","Medicines"],["I","Mood"],["J","Activity"],["K","Tobacco"],["L","Blood pressure"]];
 const KSECNOTE={C:"Read the name of each shot. Not sure is a valid answer.",F:"I will read some sentences. For each one, tell me if you think it is true or false. If you are not sure, it is fine to say you don't know.",
@@ -144,7 +144,7 @@ function vKdo(){const r=kCur(),mine=S.ks.filter(s=>s.r===r.k&&s.by===UI.who),cb=
     +'<div class="row">'+chip(todo.length+" to do","warn")+chip(cb.length+" to call back","bad")+chip(done.length+" interviewed","good")+'<button data-act="kform">The questionnaire</button></div>';
   if(cb.length)h+='<div class="card"><h3>Call back</h3>'+tbl(["Household","Person to interview",""],cb.map(row))+"</div>";
   h+='<div class="card"><h3>To do next</h3>'+(todo.length?tbl(["Household","Person to interview",""],todo.slice(0,UI.all?999:12).map(row))+(todo.length>12&&!UI.all?'<button class="link" data-act="all">Show all '+todo.length+"</button>":""):"<p>Every household in your part of the sample has been visited.</p>")+"</div>";
-  return h+'<div class="note">The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, health workers and the clinic never see them.</div>';}
+  return h+'<div class="note">The survey is independent of the visits. Its answers go only to the administrator, and the coordinator sees only the results and the calls a person asks for. Volunteers, CHWs and the clinic never see them.</div>';}
 function kStart(id){const s=S.ks.find(x=>x.id===id);UI.F={t:"kpc",id,out:null,a:{},s1:"",d1:"",s2:"",d2:"",bp:null,call:null,at:{},t0:null,tried:false};UI.mode="kint";}
 function vKint(){const F=UI.F,s=S.ks.find(x=>x.id===F.id),h=IX.kh(s.h),P=kResp(s),M=COMM(h.cg),T=F.tried,a=F.a,now=Date.now();
   for(const k in a)if(a[k]!=null&&!F.at[k])F.at[k]=now;if(F.bp&&!F.at.bp)F.at.bp=now;if(F.out==="ok"&&!F.t0)F.t0=now;

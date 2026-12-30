@@ -5,7 +5,7 @@
    The sync screen describes how a real version would keep and protect the outbox; none of that is built, because it needs sign-in and secure storage. */
 CFG.sync={chase:7};   // days without contact after which the coordinator is shown a tablet to follow up
 const SY={off:new Set()};S.out=[];S.contact={};
-const SYNCK={savevisit:"Visit",doorsave:"Census door",ksave:"Survey interview",savework:"Health worker visit",saveck:"Referral checklist",savehandoff:"Handoff note",savemt:"Care Group meeting",
+const SYNCK={savevisit:"Visit",doorsave:"Census door",ksave:"Survey interview",savework:"CHW visit",saveck:"Referral checklist",savehandoff:"Handoff note",savemt:"Care Group meeting",
   flagdone:"Flag closed",cflag:"Flag closed",hflag:"Flag closed",vaxdone:"Vaccine gap closed",dmdone:"Diabetes test result recorded",jobdone:"Work list job done",ack:"Safety concern acknowledged",review:"Plan decision",kcalled:"Survey call made"};
 const PEND=["flag","v","kcall","job","mt"];   // new records of these kinds stay on the tablet until it uploads
 const syncOn=who=>navigator.onLine&&!SY.off.has(who);

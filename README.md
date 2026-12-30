@@ -2,7 +2,7 @@
 
 A home visit register for the SILVER program (healthy aging through home visitation) in rural, frontier and tribal communities of New Mexico. It is the New Mexico version of the [North Carolina SILVER Register](https://github.com/tdavismph/silver-register), copied from its build 0.4.0 and kept separate from it. Nothing in this repository changes the North Carolina register or its page.
 
-**Build NM 0.5. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
+**Build NM 0.6. Example data only.** Every person, worker, clinic, host and community in the app is fictitious. Nothing is stored, nothing leaves the device, and there is no sign-in. Records entered are lost when the page is closed.
 
 A version holding real people would contain health information covered by HIPAA (the federal health-privacy law). Sign-in and secure storage will be added only after the privacy questions are settled with the clinic's compliance officer, and a participating tribe's data would be held under that tribe's own agreement.
 
@@ -14,7 +14,7 @@ A version holding real people would contain health information covered by HIPAA 
 | 2 | Mesa Llano | Frontier: eastern plains, long distances | Mesa Llano Senior Center | 60 |
 | 3 | Tribal Community A | Tribal: a placeholder for no real tribe, place or language | Community A chapter house | 55 |
 
-Each community has its own health worker: a promotora, a certified community health worker (CHW) and a Community Health Representative (CHR). The census example lists households in a further part of Mesa Llano. On the map, the three communities sit in broad regions of the state outline, with the interstate highways; no county, town or tribal land is marked, and there are no links to a maps app because the positions are invented.
+Each community has its own CHW: a promotora, a certified community health worker and a Community Health Representative (CHR). The census example lists households in a further part of Mesa Llano. On the map, the three communities sit in broad regions of the state outline, with the interstate highways; no county, town or tribal land is marked, and there are no links to a maps app because the positions are invented.
 
 ## What differs from the North Carolina register
 
@@ -22,11 +22,11 @@ Each community has its own health worker: a promotora, a certified community hea
 - **Age settings.** The youngest age enrolled and the youngest age listed in the census are set for each community (60 by default). A demonstration may start at 65; a tribe may use its own definition of an elder.
 - **Seasonal checks by community.** The heating and cooling windows are set for each community.
 - **Diabetes risk test.** The CDC and ADA Prediabetes Risk Test, at enrollment and then once a year, skipped for anyone told they have diabetes. Age and sex come from the register; height and weight are scored against the published chart. A score of 5 or more goes to the clinic's list ("offer an A1c test"), not as an urgent flag. Because every adult aged 60 or older starts with 3 points, most elders will reach 5.
-- **Routing during an episode.** Repeated high blood pressure and a positive mood screen go to the health worker visiting the elder, copied to the coordinator. Otherwise they go to the coordinator as before. Same-day rules are unchanged.
+- **Routing during an episode.** Repeated high blood pressure and a positive mood screen go to the CHW visiting the elder, copied to the coordinator. Otherwise they go to the coordinator as before. Same-day rules are unchanged.
 - **Paper forms.** A printable page for every check, made from the same question text. The coordinator enters returned forms, and the app decides what is flagged.
 - **Transportation.** Volunteers help arrange transport and may accompany an elder. They drive only where the host runs a volunteer driver program with driver screening and its own liability coverage.
 - **New Mexico programs.** SHIP counseling through the Aging and Disability Resource Center (1-800-432-2080), the state quitline (1-800-QUIT-NOW; Spanish 1-855-DEJELO-YA), LIHEAP through the Health Care Authority, weatherization through Housing New Mexico, the property valuation limit for older homeowners, and Medicaid medical transportation.
-- **Worker titles.** Each health worker's title appears with the name; shared text says "health worker".
+- **Worker titles.** Each CHW's title appears with the name; shared text says "CHW".
 
 ## Spanish
 
@@ -36,7 +36,7 @@ The screens are written in English, and `src/es.js` holds the Spanish for each p
 
 ## Medicaid billing
 
-The referral checklist decides who pays for health worker time. A patient with Medicare Part B is billed to Medicare under the Community Health Integration codes G0019 and G0022, as before; New Mexico Medicaid covers the coinsurance for full dual-eligible patients. A patient without Medicare but with full-benefit New Mexico Medicaid is billed to Medicaid under the CHW and CHR benefit: CPT 98960, each 30 minutes, at most 16 units in any 30 days without prior authorization (Health Care Authority Supplement 25-10, 28 August 2025). Limited-benefit categories are not covered.
+The referral checklist decides who pays for CHW time. A patient with Medicare Part B is billed to Medicare under the Community Health Integration codes G0019 and G0022, as before; New Mexico Medicaid covers the coinsurance for full dual-eligible patients. A patient without Medicare but with full-benefit New Mexico Medicaid is billed to Medicaid under the CHW and CHR benefit: CPT 98960, each 30 minutes, at most 16 units in any 30 days without prior authorization (Health Care Authority Supplement 25-10, 28 August 2025). Limited-benefit categories are not covered.
 
 The app counts Medicaid units by day of service and applies the 30-day limit; units above it are shown as needing prior authorization. The billing screen, the export for the billing office and the reports show both payers. Three figures in Settings are not confirmed: the rate ($30 a unit, from the $60 an hour that the Health Care Authority presented to the legislature in July 2024), whether a part of 30 minutes on a day can make a unit (the app assumes not), and the Z-codes from Appendix A of the supplement that each claim needs as a diagnosis.
 
@@ -50,7 +50,7 @@ Yes is the safe answer except in four places: a fall in the past 12 months (Yes 
 - **Results (administrator and coordinator).** About 40 indicators by round, each with its 95% confidence interval (Wilson method), for all three communities or one; the nine statements; and a check of the survey's coverage figure against the register. Round 1 can be split by whether a volunteer has visited; the screen notes that the two groups differ in other ways, so a difference is not proof of effect.
 - **Quality check and interviews (administrator only).** Interview length by enumerator and flags for interviews under 12 minutes, sections read too fast, the same answer to every statement, identical readings, or overlapping times. Each interview can be opened.
 - **Safety.** A reading of 180 or more on top, or 120 or more underneath, tells the enumerator to call the coordinator at once; no working heat in the heating season, the same day. A mood score of 3 or more means leaving the program card with the 988 number. When the answers show something the program could help with, the person is asked whether the coordinator may call; only people who say yes are passed on, with the reasons.
-- **Independence.** Volunteers, health workers and the clinic never see survey records. The coordinator sees the results and the calls asked for, not the interviews.
+- **Independence.** Volunteers, CHWs and the clinic never see survey records. The coordinator sees the results and the calls asked for, not the interviews.
 - **Paper.** The questionnaire prints in English, Spanish, or both, with every skip rule written out.
 - **Example data.** A fictitious census list of 990 households, a complete baseline before the program began, and round 1 in progress. One enumerator has a few rushed baseline interviews so that the quality check has something to show.
 
@@ -59,6 +59,10 @@ Yes is the safe answer except in four places: a fall in the past 12 months (Yes 
 The app already opened and ran without a connection once loaded. This build shows what happens to records saved with no signal. Each save goes to an outbox on that tablet: with a connection it is uploaded at once; without one it waits, the person is told so, and anything urgent comes with an instruction to phone it through, because the flag cannot reach anyone until the tablet is back online. The flags, visits, work-list jobs, meetings and survey calls it creates stay out of other users' screens until the upload. The header shows the tablet's state, and tapping it opens a screen listing what was saved and whether it has gone. For the demonstration, a button there makes the tablet act as if it had no signal; each person in the role list stands for one tablet. The coordinator and administrator also see when each tablet last uploaded, with those silent for 7 days or more marked (the number is in the code).
 
 In this build the outbox is held in memory and lost when the page closes, like everything else. A real version would keep it encrypted on the tablet until the server confirms receipt, then erase it; would need sign-in; could block a lost tablet and erase its records at its next connection; would keep the first closing of a flag when two people act on the same one; and would remind the user after 3 days without an upload. None of that is built, because it depends on the decisions on sign-in and secure storage.
+
+## Wording: CHW
+
+From build NM 0.6 the Tier 2 worker is called "CHW" throughout the English text, to match the New Mexico SILVER budget calculator. Here CHW means a certified community health worker, a promotora or a tribal Community Health Representative (CHR); a small line at the top of every screen says so. Earlier builds said "health worker". "Community health worker" is still written out where it appears in full, and one household survey question keeps "a doctor, nurse or health worker", because it is read aloud to the respondent. This was a change of wording only: no figure, rule or setting changed. The Spanish text is unchanged and still says "trabajador de salud"; its term is to be decided.
 
 ## Not yet in this build
 
